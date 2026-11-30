@@ -2,6 +2,7 @@ node_modules/
 dist/
 data/config.json
 data/cloud-cache.json
+data/network-status.json
 .wrangler/
 .DS_Store
 *.log

@@ -39,6 +39,47 @@ sudo systemctl daemon-reload
 sudo systemctl enable homeboard.service
 sudo systemctl restart homeboard.service
 
+# 3b. Prevent Wi-Fi sleep drops & install local network self-healing watchdog
+echo "==> Configuring Wi-Fi reliability & local network watchdog..."
+chmod +x "${APP_DIR}/pi/net-watchdog.sh"
+
+# Disable NetworkManager Wi-Fi power saving and allow unlimited reconnect retries
+if [[ -d /etc/NetworkManager/conf.d ]]; then
+  NM_CONF_TMP="$(mktemp)"
+  cat > "$NM_CONF_TMP" <<'EOF'
+[connection]
+wifi.powersave = 2
+connection.autoconnect-retries = 0
+EOF
+  sudo cp "$NM_CONF_TMP" /etc/NetworkManager/conf.d/99-homeboard-wifi-powersave-off.conf
+  rm -f "$NM_CONF_TMP"
+  sudo systemctl reload NetworkManager 2>/dev/null || true
+fi
+
+# Also disable runtime Wi-Fi power saving immediately if iw is available
+if command -v iw >/dev/null 2>&1; then
+  for wifi_path in /sys/class/net/*/wireless; do
+    if [[ -d "$wifi_path" ]]; then
+      WIFI_DEV="$(basename "$(dirname "$wifi_path")")"
+      sudo iw dev "$WIFI_DEV" set power_save off 2>/dev/null || true
+    fi
+  done
+fi
+
+# Install systemd watchdog service + 1-minute timer
+WATCHDOG_SVC_TMP="$(mktemp)"
+sed \
+  -e "s|__USER__|${RUN_USER}|g" \
+  -e "s|__APP_DIR__|${APP_DIR}|g" \
+  "${APP_DIR}/pi/homeboard-net-watchdog.service" > "$WATCHDOG_SVC_TMP"
+
+sudo cp "$WATCHDOG_SVC_TMP" /etc/systemd/system/homeboard-net-watchdog.service
+rm -f "$WATCHDOG_SVC_TMP"
+sudo cp "${APP_DIR}/pi/homeboard-net-watchdog.timer" /etc/systemd/system/homeboard-net-watchdog.timer
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now homeboard-net-watchdog.timer
+
 # 4. Make kiosk launcher executable and register autostart
 chmod +x "${APP_DIR}/pi/kiosk.sh"
 

@@ -7,6 +7,7 @@ import { loadConfig, saveConfig } from './config.js';
 import { CalendarService, fetchAndParseFeed } from './calendar.js';
 import { CloudSyncService, testCloudEndpoint } from './cloud.js';
 import { MarketService } from './market.js';
+import { readNetworkWatchdogStatus } from './network.js';
 import {
   WeatherService,
   discoverTempestStations,
@@ -64,11 +65,17 @@ function scheduleBackgroundSync(): void {
   }
 }
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, time: new Date().toISOString() });
+app.get('/api/health', async (_req, res) => {
+  const network = await readNetworkWatchdogStatus();
+  res.json({ ok: true, time: new Date().toISOString(), network });
 });
 
-app.get('/api/board', (_req, res) => {
+app.get('/api/network', async (_req, res) => {
+  const status = await readNetworkWatchdogStatus();
+  res.json({ installed: status !== null, status });
+});
+
+app.get('/api/board', async (_req, res) => {
   const calSnap = calendarService.getSnapshot(
     currentConfig.calendars,
     currentConfig.display.demoMode,
@@ -81,6 +88,7 @@ app.get('/api/board', (_req, res) => {
 
   const weatherSnap = weatherService.getSnapshot();
   const marketSnap = marketService.getSnapshot();
+  const network = await readNetworkWatchdogStatus();
 
   const weather = cloudActive
     ? cloudModules?.weather
@@ -124,6 +132,7 @@ app.get('/api/board', (_req, res) => {
     lastCalendarSyncAt: calSnap.lastSyncAt,
     cloudEnabled: cloudActive,
     cloudError: cloudActive ? cloudSnap?.error : undefined,
+    network,
   };
 
   res.json(payload);

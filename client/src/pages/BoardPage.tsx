@@ -275,7 +275,13 @@ export function BoardPage({ onOpenSettings }: BoardPageProps) {
           weather={board.weather}
           airQuality={board.airQuality}
           usingDemoData={board.usingDemoData}
-          offline={offline || Boolean(board.weather?.stale)}
+          offline={
+            offline ||
+            Boolean(board.weather?.stale) ||
+            board.network?.online === false ||
+            (board.weather === null && Boolean(board.weatherError || board.cloudError))
+          }
+          network={board.network}
           refreshing={refreshing}
           onRefresh={() => void handleManualRefresh()}
           onOpenSettings={onOpenSettings}

@@ -427,6 +427,12 @@ body.board-mode::-webkit-scrollbar {
   border: 1px solid rgba(251, 113, 133, 0.35);
 }
 
+.offline-badge-recovering {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -3049,6 +3055,12 @@ body.board-mode::-webkit-scrollbar {
   background: rgba(225, 29, 72, 0.12);
   color: #9f1239;
   border-color: rgba(225, 29, 72, 0.3);
+}
+
+.board-viewport[data-theme='light'] .offline-badge-recovering {
+  background: rgba(217, 119, 6, 0.14);
+  color: #92400e;
+  border-color: rgba(217, 119, 6, 0.34);
 }
 
 .board-viewport[data-theme='light'] .uv-badge-moderate {

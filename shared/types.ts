@@ -230,6 +230,23 @@ export interface CloudSnapshotResponse {
   errors?: Partial<Record<CloudModuleId, string>>;
 }
 
+export type NetworkDiagnosis = 'online' | 'dns_failed' | 'wan_down' | 'link_down';
+
+export interface NetworkWatchdogStatus {
+  online: boolean;
+  diagnosis: NetworkDiagnosis;
+  recovering: boolean;
+  interface: string | null;
+  consecutiveFailures: number;
+  recoveryAttempts: number;
+  lastAction: string;
+  lastActionAt: string | null;
+  lastCheckAt: string | null;
+  lastOnlineAt: string | null;
+  lastRecoveredAt: string | null;
+  rebootCount24h: number;
+}
+
 export interface BoardPayload {
   serverTime: string;
   timezone: string;
@@ -250,6 +267,7 @@ export interface BoardPayload {
   lastCalendarSyncAt: string | null;
   cloudEnabled?: boolean;
   cloudError?: string;
+  network?: NetworkWatchdogStatus | null;
 }
 
 export interface GeocodingResult {

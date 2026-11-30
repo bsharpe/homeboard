@@ -1,5 +1,10 @@
 import { CloudRain, Droplets, Leaf, RefreshCw, Settings, Sun, Wind, WifiOff, Zap } from 'lucide-react';
-import type { AirQualityData, DisplayConfig, WeatherData } from '../../../shared/types';
+import type {
+  AirQualityData,
+  DisplayConfig,
+  NetworkWatchdogStatus,
+  WeatherData,
+} from '../../../shared/types';
 import { formatClock, formatHourlyLabel } from '../utils/date';
 import { getMoonPhaseForDate } from '../utils/moon';
 import { getSolarInfo, getUvBadgeInfo } from '../utils/solar';
@@ -15,9 +20,47 @@ interface HeaderBarProps {
   airQuality?: AirQualityData | null;
   usingDemoData: boolean;
   offline: boolean;
+  network?: NetworkWatchdogStatus | null;
   refreshing: boolean;
   onRefresh: () => void;
   onOpenSettings: () => void;
+}
+
+function getOfflineBadgeInfo(network?: NetworkWatchdogStatus | null): {
+  label: string;
+  title: string;
+  recovering: boolean;
+} {
+  if (network && !network.online) {
+    const actionSuffix =
+      network.lastAction && network.lastAction !== 'none'
+        ? ` · Last step: ${network.lastAction.replace(/_/g, ' ')}`
+        : '';
+    if (network.recovering) {
+      return {
+        label: 'Reconnecting',
+        title: `Attempting local network recovery (${network.consecutiveFailures} checks${actionSuffix})`,
+        recovering: true,
+      };
+    }
+    if (network.diagnosis === 'wan_down') {
+      return {
+        label: 'Internet Down',
+        title: `Wi-Fi connected to router; waiting for internet to return (${network.consecutiveFailures} checks${actionSuffix})`,
+        recovering: false,
+      };
+    }
+    return {
+      label: 'Offline',
+      title: `Connection lost (${network.diagnosis.replace(/_/g, ' ')} · ${network.consecutiveFailures} checks${actionSuffix})`,
+      recovering: false,
+    };
+  }
+  return {
+    label: 'Offline',
+    title: 'Connection interrupted — showing cached data',
+    recovering: false,
+  };
 }
 
 export function HeaderBar({
@@ -28,6 +71,7 @@ export function HeaderBar({
   airQuality,
   usingDemoData,
   offline,
+  network,
   refreshing,
   onRefresh,
   onOpenSettings,
@@ -202,16 +246,27 @@ export function HeaderBar({
           </div>
         </div>
 
-        {(usingDemoData || offline) && (
-          <div className="header-status-badges">
-            {usingDemoData && <span className="demo-badge">Demo</span>}
-            {offline && (
-              <span className="offline-badge" title="Connection interrupted — showing cached data">
-                <WifiOff size={13} /> Offline
-              </span>
-            )}
-          </div>
-        )}
+        {(usingDemoData || offline) && (() => {
+          const offlineInfo = getOfflineBadgeInfo(network);
+          return (
+            <div className="header-status-badges">
+              {usingDemoData && <span className="demo-badge">Demo</span>}
+              {offline && (
+                <span
+                  className={`offline-badge ${offlineInfo.recovering ? 'offline-badge-recovering' : ''}`}
+                  title={offlineInfo.title}
+                >
+                  {offlineInfo.recovering ? (
+                    <RefreshCw size={13} className="spin" />
+                  ) : (
+                    <WifiOff size={13} />
+                  )}{' '}
+                  {offlineInfo.label}
+                </span>
+              )}
+            </div>
+          );
+        })()}
 
         <div className="header-actions">
           <button

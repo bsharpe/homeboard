@@ -1,0 +1,13 @@
+[Unit]
+Description=Homeboard Local Network Watchdog & Self-Healing Check
+After=network.target
+
+[Service]
+Type=oneshot
+Environment=HOMEBOARD_APP_DIR=__APP_DIR__
+Environment=WATCHDOG_STATUS_OWNER=__USER__:__USER__
+EnvironmentFile=-/etc/default/homeboard-net-watchdog
+ExecStart=__APP_DIR__/pi/net-watchdog.sh
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=90

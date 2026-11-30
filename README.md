@@ -72,3 +72,35 @@ npm start
 ## Configuration File
 
 Settings are stored in `data/config.json` (created automatically on first boot). You can edit it via `/settings` or directly on disk.
+
+---
+
+## Raspberry Pi Local Network Self-Healing
+
+`pi/install.sh` automatically configures Wi-Fi reliability and installs a local systemd watchdog (`homeboard-net-watchdog.timer`, running every 60 seconds) so the Pi can recover from dropped Wi-Fi/internet connections without manual intervention:
+
+1. **Prevents Wi-Fi Sleep Drops** — Disables Wi-Fi power saving (`wifi.powersave = 2`) and enables unlimited NetworkManager reconnect retries (`connection.autoconnect-retries = 0`).
+2. **Diagnoses the Failure Layer** — Distinguishes between broken DNS (`dns_failed`), local Wi-Fi/link drops (`link_down`), and upstream ISP outages where the router is still reachable (`wan_down`).
+3. **Escalating Local Recovery Ladder**:
+   - **~2 min:** Refreshes DNS or reconnects Wi-Fi/DHCP (`nmcli` or `wpa_cli`/`dhcpcd`)
+   - **~4 min:** Cycles Wi-Fi radio / interface down & up
+   - **~6 min:** Restarts `NetworkManager` (or `wpa_supplicant`/`dhcpcd`)
+   - **~9 min:** Reloads the Wi-Fi kernel driver (e.g. `brcmfmac`) on `link_down`
+   - **~15 min:** Last-resort guarded reboot (only on local link failure — never during an upstream ISP outage, and strictly capped with a 15 min boot grace period, 2 h cooldown, and max 3 reboots per 24 h)
+4. **Immediate Board Refresh** — As soon as connectivity returns, the watchdog calls `POST http://127.0.0.1:3000/api/refresh` so calendars, weather, and market data update right away.
+
+Useful commands on the Pi:
+
+```bash
+# View watchdog status JSON
+~/homeboard/pi/net-watchdog.sh --status
+
+# Check watchdog logs
+journalctl -u homeboard-net-watchdog -n 50 --no-pager
+
+# Test without modifying network interfaces
+sudo ~/homeboard/pi/net-watchdog.sh --dry-run
+
+# Optional: disable automatic last-resort reboot
+echo 'ALLOW_REBOOT=0' | sudo tee /etc/default/homeboard-net-watchdog
+```
