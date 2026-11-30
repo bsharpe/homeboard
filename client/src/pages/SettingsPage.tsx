@@ -22,7 +22,6 @@ import type {
   CloudConfig,
   GeocodingResult,
   TempestStationSummary,
-  WorldClockCity,
 } from '../../../shared/types';
 
 const DEFAULT_ROTATION_SLIDES_UI: BoardSlideId[] = [
@@ -32,33 +31,11 @@ const DEFAULT_ROTATION_SLIDES_UI: BoardSlideId[] = [
   'forecast-radar',
 ];
 
-const DEFAULT_WORLD_CLOCK_CITIES_UI: WorldClockCity[] = [
-  { id: 'santa-fe', name: 'Santa Fe', timezone: 'America/Denver', subtitle: 'New Mexico' },
-  { id: 'memphis', name: 'Memphis', timezone: 'America/Chicago', subtitle: 'Tennessee' },
-  { id: 'miami', name: 'Miami', timezone: 'America/New_York', subtitle: 'Florida' },
-];
-
 const SLIDE_OPTIONS: Array<{ id: BoardSlideId; label: string }> = [
   { id: 'calendar', label: 'Calendar + Upcoming Agenda' },
   { id: 'stocks', label: 'Stocks / Market Indices' },
-  { id: 'world-clock', label: 'World Clock' },
+  { id: 'world-clock', label: 'US Time Zones (4 US Maps + Clocks)' },
   { id: 'forecast-radar', label: '5-Day Forecast + Live Radar' },
-];
-
-const COMMON_TIMEZONES = [
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Phoenix',
-  'America/Los_Angeles',
-  'America/Anchorage',
-  'Pacific/Honolulu',
-  'Europe/London',
-  'Europe/Paris',
-  'Europe/Berlin',
-  'Asia/Tokyo',
-  'Asia/Singapore',
-  'Australia/Sydney',
 ];
 
 const DEFAULT_CLOUD_UI: CloudConfig = {
@@ -445,11 +422,6 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
       ? config.display.rotationSlides
       : DEFAULT_ROTATION_SLIDES_UI;
 
-  const worldClockCities =
-    config.display.worldClockCities && config.display.worldClockCities.length > 0
-      ? config.display.worldClockCities
-      : DEFAULT_WORLD_CLOCK_CITIES_UI;
-
   const toggleRotationSlide = (slideId: BoardSlideId, checked: boolean) => {
     const next = checked
       ? DEFAULT_ROTATION_SLIDES_UI.filter((id) => id === slideId || rotationSlides.includes(id))
@@ -461,54 +433,6 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
             display: {
               ...prev.display,
               rotationSlides: next.length > 0 ? next : ['calendar'],
-            },
-          }
-        : prev
-    );
-  };
-
-  const updateWorldClockCity = (id: string, patch: Partial<WorldClockCity>) => {
-    setConfig((prev) =>
-      prev
-        ? {
-            ...prev,
-            display: {
-              ...prev.display,
-              worldClockCities: worldClockCities.map((c) => (c.id === id ? { ...c, ...patch } : c)),
-            },
-          }
-        : prev
-    );
-  };
-
-  const addWorldClockCity = () => {
-    const next: WorldClockCity = {
-      id: `city-${Date.now()}`,
-      name: '',
-      timezone: 'America/New_York',
-      subtitle: '',
-    };
-    setConfig((prev) =>
-      prev
-        ? {
-            ...prev,
-            display: {
-              ...prev.display,
-              worldClockCities: [...worldClockCities, next],
-            },
-          }
-        : prev
-    );
-  };
-
-  const removeWorldClockCity = (id: string) => {
-    setConfig((prev) =>
-      prev
-        ? {
-            ...prev,
-            display: {
-              ...prev.display,
-              worldClockCities: worldClockCities.filter((c) => c.id !== id),
             },
           }
         : prev
@@ -1084,22 +1008,20 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
           )}
         </section>
 
-        {/* Board Rotation & World Clock */}
+        {/* Board Rotation & Views */}
         <section className="settings-card">
           <div className="settings-card-header">
             <div className="settings-card-title">
               <Globe size={18} />
-              <h2>Board Rotation &amp; World Clock</h2>
+              <h2>Board Rotation &amp; Views</h2>
             </div>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={addWorldClockCity}
-              disabled={worldClockCities.length >= 6}
-            >
-              <Plus size={15} /> Add City
-            </button>
           </div>
+
+          <p className="tempest-help-text">
+            Rotate the main area below the header across Calendar, Markets, US Time Zones
+            (Pacific, Mountain, Central, and Eastern maps with live analog clocks), and 5-Day
+            Forecast + Radar.
+          </p>
 
           <div className="form-grid" style={{ marginBottom: 14 }}>
             <div className="form-field">
@@ -1123,7 +1045,7 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
             </div>
           </div>
 
-          <div className="toggle-grid" style={{ marginBottom: 16 }}>
+          <div className="toggle-grid">
             <label className="toggle-item">
               <input
                 type="checkbox"
@@ -1147,52 +1069,6 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
                 />
                 <span>Include: {slide.label}</span>
               </label>
-            ))}
-          </div>
-
-          <div className="calendar-feed-list">
-            {worldClockCities.map((city) => (
-              <div key={city.id} className="calendar-feed-row">
-                <div className="feed-row-top">
-                  <input
-                    type="text"
-                    className="input feed-name-input"
-                    placeholder="City name (e.g. Santa Fe)"
-                    value={city.name}
-                    onChange={(e) => updateWorldClockCity(city.id, { name: e.target.value })}
-                  />
-                  <input
-                    type="text"
-                    className="input"
-                    placeholder="Subtitle (e.g. New Mexico)"
-                    value={city.subtitle ?? ''}
-                    onChange={(e) => updateWorldClockCity(city.id, { subtitle: e.target.value })}
-                  />
-                  <select
-                    className="input"
-                    value={city.timezone}
-                    onChange={(e) => updateWorldClockCity(city.id, { timezone: e.target.value })}
-                  >
-                    {!COMMON_TIMEZONES.includes(city.timezone) && (
-                      <option value={city.timezone}>{city.timezone}</option>
-                    )}
-                    {COMMON_TIMEZONES.map((tz) => (
-                      <option key={tz} value={tz}>
-                        {tz}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    className="btn btn-danger-ghost btn-sm"
-                    onClick={() => removeWorldClockCity(city.id)}
-                    disabled={worldClockCities.length <= 1}
-                    title="Remove city"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              </div>
             ))}
           </div>
         </section>

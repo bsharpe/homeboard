@@ -8,7 +8,7 @@ import {
   Play,
   TrendingUp,
 } from 'lucide-react';
-import type { BoardPayload, BoardSlideId, WorldClockCity } from '../../../shared/types';
+import type { BoardPayload, BoardSlideId } from '../../../shared/types';
 import { AgendaSidebar } from '../components/AgendaSidebar';
 import { AmbientWeatherOverlay } from '../components/AmbientWeatherOverlay';
 import { CalendarGrid } from '../components/CalendarGrid';
@@ -31,16 +31,10 @@ const DEFAULT_SLIDES: BoardSlideId[] = [
   'forecast-radar',
 ];
 
-const DEFAULT_WORLD_CLOCK_CITIES: WorldClockCity[] = [
-  { id: 'santa-fe', name: 'Santa Fe', timezone: 'America/Denver', subtitle: 'New Mexico' },
-  { id: 'memphis', name: 'Memphis', timezone: 'America/Chicago', subtitle: 'Tennessee' },
-  { id: 'miami', name: 'Miami', timezone: 'America/New_York', subtitle: 'Florida' },
-];
-
 const SLIDE_META: Record<BoardSlideId, { label: string }> = {
   calendar: { label: 'Calendar' },
   stocks: { label: 'Stocks' },
-  'world-clock': { label: 'World Clock' },
+  'world-clock': { label: 'US Time Zones' },
   'forecast-radar': { label: 'Forecast & Radar' },
 };
 
@@ -344,11 +338,7 @@ export function BoardPage({ onOpenSettings }: BoardPageProps) {
               now={now}
               homeTimezone={timezone}
               clockFormat={board.display.clockFormat}
-              cities={
-                board.display.worldClockCities && board.display.worldClockCities.length > 0
-                  ? board.display.worldClockCities
-                  : DEFAULT_WORLD_CLOCK_CITIES
-              }
+              homeLocation={board.location}
             />
           )}
 
