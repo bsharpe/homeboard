@@ -169,11 +169,13 @@ export interface WeatherData {
 
 export interface MarketQuote {
   symbol: string;
+  name?: string;
   price: number;
   previousClose: number;
   changePercent: number;
   tradingDate: string; // YYYY-MM-DD (America/New_York)
   isMarketOpen: boolean;
+  history?: number[]; // Daily closing prices over ~30 calendar days (oldest -> newest)
 }
 
 export interface MarketData {

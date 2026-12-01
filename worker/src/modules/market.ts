@@ -9,6 +9,8 @@ interface YahooChartResponse {
     result?: Array<{
       meta?: {
         symbol?: string;
+        shortName?: string;
+        longName?: string;
         regularMarketPrice?: number;
         regularMarketTime?: number;
         previousClose?: number;
@@ -116,13 +118,30 @@ function parseYahooQuote(symbol: string, raw: YahooChartResponse): MarketQuote {
 
   const rawPct = previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : 0;
 
+  const rawName = (meta.longName ?? meta.shortName)?.trim();
+  const name = rawName && rawName.length > 0 ? rawName : undefined;
+
+  const roundedPrice = Math.round(price * 100) / 100;
+  const historyPoints = bars.map((b) => Math.round(b.close * 100) / 100);
+  if (bars.length > 0 && regPrice !== undefined) {
+    const lastBarDate = bars[bars.length - 1].date;
+    if (regDate && regDate > lastBarDate) {
+      historyPoints.push(roundedPrice);
+    } else if (!regDate || regDate === lastBarDate) {
+      historyPoints[historyPoints.length - 1] = roundedPrice;
+    }
+  }
+  const history = historyPoints.length >= 2 ? historyPoints : undefined;
+
   return {
     symbol: meta.symbol || symbol,
-    price: Math.round(price * 100) / 100,
+    ...(name ? { name } : {}),
+    price: roundedPrice,
     previousClose: Math.round(previousClose * 100) / 100,
     changePercent: Math.round(rawPct * 100) / 100,
     tradingDate,
     isMarketOpen,
+    ...(history ? { history } : {}),
   };
 }
 
@@ -132,7 +151,7 @@ async function fetchSymbolQuote(
   options?: { force?: boolean; fetchFn?: typeof fetch }
 ): Promise<MarketQuote> {
   const fetchFn = options?.fetchFn ?? fetch;
-  const cacheKey = `market:quote:${symbol}`;
+  const cacheKey = `market:quote:v2:${symbol}`;
 
   if (!options?.force) {
     const cached = await cache.getJson<MarketQuote>(cacheKey);
@@ -143,7 +162,7 @@ async function fetchSymbolQuote(
   for (const host of YAHOO_HOSTS) {
     try {
       const res = await fetchFn(
-        `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`,
+        `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1mo`,
         {
           headers: {
             Accept: 'application/json',

@@ -110,6 +110,7 @@ const SAMPLE_YAHOO_PAYLOAD = {
       {
         meta: {
           symbol: 'SPY',
+          longName: 'State Street SPDR S&P 500 ETF Trust',
           regularMarketPrice: 605.5,
           regularMarketTime: 1700000000,
           previousClose: 600.0,
@@ -263,6 +264,8 @@ describe('Cloudflare Worker /v1/snapshot', () => {
     expect(json.aqi?.usAqi).toBe(32);
     expect(json.aqi?.category).toBe('Good');
     expect(json.market?.quotes[0].symbol).toBe('SPY');
+    expect(json.market?.quotes[0].name).toBe('State Street SPDR S&P 500 ETF Trust');
+    expect(json.market?.quotes[0].history).toEqual([600, 605.5]);
     expect(json.errors).toBeUndefined();
   });
 });

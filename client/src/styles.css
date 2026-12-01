@@ -3445,114 +3445,250 @@ body.board-mode::-webkit-scrollbar {
 
 .stocks-card-grid {
   flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
   align-content: center;
+  align-items: stretch;
+}
+
+.stocks-card-grid-single {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
 }
 
 .stocks-card-grid-hero {
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px;
 }
 
-.stock-hero-card {
+.stocks-card-grid-quad {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.stocks-card-grid-compact {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stock-card {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 18px;
-  padding: 28px 30px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-subtle);
+  gap: 20px;
+  padding: 30px 34px 32px;
+  border-radius: 12px;
+  background: rgba(20, 25, 34, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  min-width: 0;
+  overflow: hidden;
 }
 
-.stock-hero-up {
-  background: linear-gradient(145deg, rgba(16, 185, 129, 0.14), rgba(16, 185, 129, 0.03));
-  border-color: rgba(52, 211, 153, 0.3);
+.stocks-card-grid-hero .stock-card {
+  padding: 38px 40px 40px;
+  gap: 32px;
 }
 
-.stock-hero-down {
-  background: linear-gradient(145deg, rgba(244, 63, 94, 0.14), rgba(244, 63, 94, 0.03));
-  border-color: rgba(251, 113, 133, 0.3);
+.stocks-card-grid-compact .stock-card {
+  padding: 20px 22px 22px;
+  gap: 14px;
 }
 
-.stock-hero-top {
+.stock-card-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 22px;
+  min-width: 0;
 }
 
-.stock-hero-symbol {
-  font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+.stock-card-identity {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stock-card-name {
+  font-size: clamp(1.2rem, 1.65vw, 1.7rem);
+  font-weight: 500;
+  line-height: 1.24;
+  color: rgba(241, 245, 249, 0.88);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.stocks-card-grid-hero .stock-card-name {
+  font-size: clamp(1.35rem, 1.85vw, 1.9rem);
+}
+
+.stocks-card-grid-compact .stock-card-name {
+  font-size: clamp(0.95rem, 1.15vw, 1.15rem);
+}
+
+.stock-card-symbol {
+  font-size: clamp(2.15rem, 3vw, 2.95rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
   color: var(--text-primary);
 }
 
-.stock-hero-price {
+.stocks-card-grid-hero .stock-card-symbol {
+  font-size: clamp(2.4rem, 3.3vw, 3.3rem);
+}
+
+.stocks-card-grid-compact .stock-card-symbol {
+  font-size: clamp(1.55rem, 2.05vw, 2rem);
+}
+
+.stock-sparkline {
+  position: relative;
+  flex: 0 0 42%;
+  max-width: 330px;
+  min-width: 140px;
+  height: clamp(100px, 14vh, 144px);
+}
+
+.stocks-card-grid-hero .stock-sparkline {
+  flex-basis: 44%;
+  max-width: 360px;
+  height: clamp(114px, 16vh, 162px);
+}
+
+.stocks-card-grid-compact .stock-sparkline {
+  flex-basis: 40%;
+  min-width: 108px;
+  height: clamp(72px, 9.5vh, 98px);
+}
+
+.stock-sparkline-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.stock-sparkline-up {
+  color: #4ade80;
+}
+
+.stock-sparkline-down {
+  color: #ef4444;
+}
+
+.stock-sparkline-flat {
+  color: #94a3b8;
+}
+
+.stock-sparkline-caption {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  font-size: clamp(0.78rem, 0.95vw, 0.96rem);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  color: rgba(248, 250, 252, 0.92);
+  pointer-events: none;
+}
+
+.stocks-card-grid-compact .stock-sparkline-caption {
+  font-size: 0.72rem;
+}
+
+.stock-card-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stock-card-price {
+  font-size: clamp(2.45rem, 3.55vw, 3.55rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.stocks-card-grid-hero .stock-card-price {
+  font-size: clamp(2.8rem, 4vw, 4.05rem);
+}
+
+.stocks-card-grid-compact .stock-card-price {
+  font-size: clamp(1.8rem, 2.35vw, 2.4rem);
+}
+
+.stock-card-change {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 1.25rem;
-  font-weight: 700;
+  gap: 10px;
+  font-size: clamp(1.35rem, 1.9vw, 1.92rem);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
+}
+
+.stocks-card-grid-hero .stock-card-change {
+  font-size: clamp(1.5rem, 2.1vw, 2.15rem);
+}
+
+.stocks-card-grid-compact .stock-card-change {
+  font-size: clamp(1rem, 1.25vw, 1.28rem);
+  gap: 7px;
+}
+
+.stock-card-trend-icon {
+  width: 1.05em;
+  height: 1.05em;
+  flex-shrink: 0;
+}
+
+.stock-change-up {
+  color: #4ade80;
+}
+
+.stock-change-down {
+  color: #ef4444;
+}
+
+.stock-change-flat {
   color: var(--text-secondary);
-  background: rgba(148, 163, 184, 0.15);
 }
 
-.stock-pct-up {
-  color: #34d399;
+[data-theme='light'] .stock-card {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
 }
 
-.stock-pct-down {
-  color: #fb7185;
+[data-theme='light'] .stock-card-name {
+  color: #475569;
 }
 
-.stock-pct-flat {
-  color: var(--text-secondary);
+[data-theme='light'] .stock-sparkline-caption {
+  color: #475569;
 }
 
-.stock-hero-pct {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: clamp(2.6rem, 4.5vw, 4rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
+[data-theme='light'] .stock-sparkline-up {
+  color: #16a34a;
 }
 
-.stock-hero-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.96rem;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
+[data-theme='light'] .stock-change-up {
+  color: #15803d;
 }
 
-.stock-delta-up {
-  color: #34d399;
-  font-weight: 600;
-}
-
-.stock-delta-down {
-  color: #fb7185;
-  font-weight: 600;
-}
-
-[data-theme='light'] .stock-pct-up,
-[data-theme='light'] .stock-delta-up {
-  color: #047857;
-}
-
-[data-theme='light'] .stock-pct-down,
-[data-theme='light'] .stock-delta-down {
-  color: #be123c;
+[data-theme='light'] .stock-sparkline-down,
+[data-theme='light'] .stock-change-down {
+  color: #dc2626;
 }
 
 /* World Clock / US Time Zones Slide */

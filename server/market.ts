@@ -9,6 +9,8 @@ export interface YahooChartResponse {
     result?: Array<{
       meta?: {
         symbol?: string;
+        shortName?: string;
+        longName?: string;
         regularMarketPrice?: number;
         regularMarketTime?: number;
         previousClose?: number;
@@ -133,13 +135,30 @@ export function parseYahooChartQuote(
   const rawPct = previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : 0;
   const changePercent = Math.round(rawPct * 100) / 100;
 
+  const rawName = (meta.longName ?? meta.shortName)?.trim();
+  const name = rawName && rawName.length > 0 ? rawName : undefined;
+
+  const roundedPrice = Math.round(price * 100) / 100;
+  const historyPoints = bars.map((b) => Math.round(b.close * 100) / 100);
+  if (bars.length > 0 && regPrice !== undefined) {
+    const lastBarDate = bars[bars.length - 1].date;
+    if (regDate && regDate > lastBarDate) {
+      historyPoints.push(roundedPrice);
+    } else if (!regDate || regDate === lastBarDate) {
+      historyPoints[historyPoints.length - 1] = roundedPrice;
+    }
+  }
+  const history = historyPoints.length >= 2 ? historyPoints : undefined;
+
   return {
     symbol: meta.symbol || symbol,
-    price: Math.round(price * 100) / 100,
+    ...(name ? { name } : {}),
+    price: roundedPrice,
     previousClose: Math.round(previousClose * 100) / 100,
     changePercent,
     tradingDate,
     isMarketOpen,
+    ...(history ? { history } : {}),
   };
 }
 
@@ -147,7 +166,7 @@ export async function fetchYahooQuote(symbol: string): Promise<MarketQuote> {
   let lastErr: unknown;
 
   for (const host of YAHOO_HOSTS) {
-    const url = `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`;
+    const url = `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1mo`;
     try {
       const res = await fetch(url, {
         headers: {

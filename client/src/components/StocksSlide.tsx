@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { MarketData } from '../../../shared/types';
 import { getDateKeyInTimeZone, parseDateKey } from '../utils/date';
@@ -6,6 +7,17 @@ interface StocksSlideProps {
   now: Date;
   timezone: string;
   market: MarketData | null;
+}
+
+type QuoteDirection = 'up' | 'down' | 'flat';
+
+const NUMBER_FORMATTER = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function formatMoney(value: number): string {
+  return NUMBER_FORMATTER.format(value);
 }
 
 function formatSessionLabel(tradingDate: string, todayKey: string, isOpen: boolean): string {
@@ -18,6 +30,97 @@ function formatSessionLabel(tradingDate: string, todayKey: string, isOpen: boole
     day: 'numeric',
   }).format(parseDateKey(tradingDate));
   return `Close · ${weekday}`;
+}
+
+export function buildSparklinePaths(
+  values: readonly number[],
+  width: number = 220,
+  height: number = 96
+): { linePath: string; areaPath: string } | null {
+  const clean = values.filter((v) => typeof v === 'number' && Number.isFinite(v));
+  if (clean.length < 2) return null;
+
+  const padX = 2;
+  const padTop = 5;
+  const padBottom = 12;
+  const usableW = width - padX * 2;
+  const usableH = height - padTop - padBottom;
+
+  const min = Math.min(...clean);
+  const max = Math.max(...clean);
+  const span = max - min;
+
+  const points = clean.map((val, idx) => {
+    const x = padX + (idx / (clean.length - 1)) * usableW;
+    const normalized = span > 0 ? (val - min) / span : 0.5;
+    const y = padTop + (1 - normalized) * usableH;
+    return {
+      x: Math.round(x * 100) / 100,
+      y: Math.round(y * 100) / 100,
+    };
+  });
+
+  const linePath = points
+    .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`)
+    .join(' ');
+  const first = points[0];
+  const last = points[points.length - 1];
+  const areaPath = `${linePath} L ${last.x} ${height} L ${first.x} ${height} Z`;
+
+  return { linePath, areaPath };
+}
+
+interface StockSparklineProps {
+  values: readonly number[];
+  direction: QuoteDirection;
+  symbol: string;
+}
+
+function StockSparkline({ values, direction, symbol }: StockSparklineProps) {
+  const gradientId = useId();
+  const paths = buildSparklinePaths(values);
+  if (!paths) return null;
+
+  return (
+    <div
+      className={`stock-sparkline stock-sparkline-${direction}`}
+      aria-label={`${symbol} 30-day trend`}
+    >
+      <svg
+        className="stock-sparkline-svg"
+        viewBox="0 0 220 96"
+        preserveAspectRatio="none"
+        role="img"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.46" />
+            <stop offset="68%" stopColor="currentColor" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={paths.areaPath} fill={`url(#${gradientId})`} />
+        <path
+          d={paths.linePath}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <span className="stock-sparkline-caption">*30 Days</span>
+    </div>
+  );
+}
+
+function getGridClassName(count: number): string {
+  if (count === 1) return 'stocks-card-grid stocks-card-grid-single';
+  if (count === 2) return 'stocks-card-grid stocks-card-grid-hero';
+  if (count <= 4) return 'stocks-card-grid stocks-card-grid-quad';
+  return 'stocks-card-grid stocks-card-grid-compact';
 }
 
 export function StocksSlide({ now, timezone, market }: StocksSlideProps) {
@@ -56,48 +159,61 @@ export function StocksSlide({ now, timezone, market }: StocksSlideProps) {
           <p>No market quotes available yet.</p>
         </div>
       ) : (
-        <div
-          className={`stocks-card-grid ${quotes.length <= 2 ? 'stocks-card-grid-hero' : ''}`}
-        >
+        <div className={getGridClassName(quotes.length)}>
           {quotes.map((quote) => {
-            const direction =
+            const direction: QuoteDirection =
               quote.changePercent > 0 ? 'up' : quote.changePercent < 0 ? 'down' : 'flat';
-            const sign = quote.changePercent > 0 ? '+' : '';
-            const dollarChange = quote.price - quote.previousClose;
+            const rawDollarChange = quote.price - quote.previousClose;
+            const dollarChange = Math.abs(rawDollarChange) < 0.005 ? 0 : rawDollarChange;
             const dollarSign = dollarChange > 0 ? '+' : dollarChange < 0 ? '-' : '';
-            const dollarText = `${dollarSign}$${Math.abs(dollarChange).toFixed(2)}`;
-            const pctText = `${sign}${quote.changePercent.toFixed(1)}%`;
+            const dollarText = `${dollarSign}$${formatMoney(Math.abs(dollarChange))}`;
+
+            const pctValue = Math.abs(quote.changePercent) < 0.005 ? 0 : quote.changePercent;
+            const pctSign = pctValue > 0 ? '+' : pctValue < 0 ? '-' : '';
+            const pctText = `${pctSign}${Math.abs(pctValue).toFixed(2)}%`;
+
+            const hasSparkline = Array.isArray(quote.history) && quote.history.length >= 2;
 
             return (
-              <div
+              <article
                 key={quote.symbol}
-                className={`stock-hero-card stock-hero-${direction}`}
+                className={`stock-card stock-card-${direction}`}
               >
-                <div className="stock-hero-top">
-                  <span className="stock-hero-symbol">{quote.symbol}</span>
-                  <span className="stock-hero-price">${quote.price.toFixed(2)}</span>
-                </div>
+                <div className="stock-card-top">
+                  <div className="stock-card-identity">
+                    {quote.name && (
+                      <div className="stock-card-name" title={quote.name}>
+                        {quote.name}
+                      </div>
+                    )}
+                    <div className="stock-card-symbol">{quote.symbol}</div>
+                  </div>
 
-                <div className={`stock-hero-pct stock-pct-${direction}`}>
-                  {direction === 'up' ? (
-                    <TrendingUp size={40} />
-                  ) : direction === 'down' ? (
-                    <TrendingDown size={40} />
-                  ) : (
-                    <Minus size={40} />
+                  {hasSparkline && (
+                    <StockSparkline
+                      values={quote.history!}
+                      direction={direction}
+                      symbol={quote.symbol}
+                    />
                   )}
-                  {pctText}
                 </div>
 
-                <div className="stock-hero-footer">
-                  <span className={`stock-hero-delta stock-delta-${direction}`}>
-                    {dollarText} today
-                  </span>
-                  <span className="stock-hero-prev">
-                    Prev close ${quote.previousClose.toFixed(2)}
-                  </span>
+                <div className="stock-card-metrics">
+                  <div className="stock-card-price">${formatMoney(quote.price)}</div>
+                  <div className={`stock-card-change stock-change-${direction}`}>
+                    {direction === 'up' ? (
+                      <TrendingUp className="stock-card-trend-icon" strokeWidth={2.2} />
+                    ) : direction === 'down' ? (
+                      <TrendingDown className="stock-card-trend-icon" strokeWidth={2.2} />
+                    ) : (
+                      <Minus className="stock-card-trend-icon" strokeWidth={2.2} />
+                    )}
+                    <span>
+                      {dollarText} ({pctText})
+                    </span>
+                  </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
