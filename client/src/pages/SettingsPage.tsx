@@ -34,7 +34,7 @@ const DEFAULT_ROTATION_SLIDES_UI: BoardSlideId[] = [
 const SLIDE_OPTIONS: Array<{ id: BoardSlideId; label: string }> = [
   { id: 'calendar', label: 'Calendar + Upcoming Agenda' },
   { id: 'stocks', label: 'Stocks / Market Indices' },
-  { id: 'world-clock', label: 'US Time Zones (4 US Maps + Clocks)' },
+  { id: 'world-clock', label: 'US Time Zones (Lower-48 Sun Map)' },
   { id: 'forecast-radar', label: '5-Day Forecast + Live Radar' },
 ];
 

@@ -111,6 +111,19 @@ export const US_TIME_ZONES: readonly UsTimeZoneMapSpec[] = [
   }
 ] as const;
 
+/** Tight viewBox framing the contiguous lower-48 United States in Albers USA 975x610 space */
+export const US_LOWER_48_VIEWBOX = '6 4 964 610';
+
+/**
+ * The 3 unique interior US time zone dividing lines (PT|MT, MT|CT, CT|ET)
+ * derived directly from US_TIME_ZONES without duplicate overlapping strokes.
+ */
+export const US_TZ_DIVIDER_PATHS: readonly string[] = [
+  US_TIME_ZONES[0].dividerPath, // Pacific / Mountain
+  US_TIME_ZONES[1].dividerPath.split(' M')[0], // Mountain / Central
+  US_TIME_ZONES[3].dividerPath, // Central / Eastern
+];
+
 const DEG = Math.PI / 180;
 const PHI1 = 29.5 * DEG;
 const PHI2 = 45.5 * DEG;
@@ -124,6 +137,26 @@ const CENTER_X = RHO_CENTER * Math.sin(THETA_CENTER);
 const CENTER_Y = RHO_CENTER * Math.cos(THETA_CENTER);
 
 /**
+ * Project any (longitude, latitude) coordinate into the Albers USA 975x610
+ * coordinate space without clamping to contiguous US bounds. Useful for
+ * clipped overlays like the solar terminator curve.
+ */
+export function projectUsAlbersUnclamped(lon: number, lat: number): [number, number] | null {
+  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+  if (lat < -60 || lat > 85) return null;
+  const lambda = lon * DEG - LAMBDA0;
+  const phi = lat * DEG;
+  const inner = ALBERS_C - 2 * ALBERS_N * Math.sin(phi);
+  if (inner < 0) return null;
+  const r = Math.sqrt(inner) / ALBERS_N;
+  const theta = ALBERS_N * lambda;
+  return [
+    487.5 + 1300 * (r * Math.sin(theta) - CENTER_X),
+    305 + 1300 * (r * Math.cos(theta) - CENTER_Y),
+  ];
+}
+
+/**
  * Project a contiguous US (longitude, latitude) coordinate into the exact
  * Albers USA 975x610 coordinate space used by US_OUTLINE_PATH and US_TIME_ZONES.
  * Returns null if outside the contiguous US geographic bounds.
@@ -131,14 +164,7 @@ const CENTER_Y = RHO_CENTER * Math.cos(THETA_CENTER);
 export function projectUsAlbers(lon: number, lat: number): [number, number] | null {
   if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
   if (lon < -126 || lon > -66 || lat < 24 || lat > 50) return null;
-  const lambda = lon * DEG - LAMBDA0;
-  const phi = lat * DEG;
-  const r = albersRho(phi);
-  const theta = ALBERS_N * lambda;
-  return [
-    487.5 + 1300 * (r * Math.sin(theta) - CENTER_X),
-    305 + 1300 * (r * Math.cos(theta) - CENTER_Y),
-  ];
+  return projectUsAlbersUnclamped(lon, lat);
 }
 
 const IANA_TO_US_ZONE: Record<string, UsTimeZoneId> = {

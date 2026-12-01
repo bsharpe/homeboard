@@ -1,13 +1,22 @@
-import { Moon, Sun } from 'lucide-react';
+import { useMemo } from 'react';
+import { Moon, Sun, Sunrise, Sunset } from 'lucide-react';
 import {
   US_INTERNAL_BORDERS_PATH,
+  US_LOWER_48_VIEWBOX,
   US_OUTLINE_PATH,
   US_TIME_ZONES,
+  US_TZ_DIVIDER_PATHS,
   projectUsAlbers,
   resolveUsTimeZoneId,
-  type UsTimeZoneMapSpec,
+  type UsTimeZoneId,
 } from '../data/usTimeZoneMaps';
 import { formatClock } from '../utils/date';
+import { formatDurationShort } from '../utils/solar';
+import {
+  computeUsSolarTerminator,
+  isUsZoneDaylight,
+  type UsSolarTerminator,
+} from '../utils/sunTerminator';
 
 interface WorldClockSlideProps {
   now: Date;
@@ -26,8 +35,15 @@ interface ZoneTimeParts {
   second: number;
   dateLabel: string;
   tzAbbr: string;
-  isDay: boolean;
 }
+
+/** Clean visual anchor coordinates (in Albers 975x610 space) for subtle zone code watermarks */
+const ZONE_LABEL_ANCHORS: Record<UsTimeZoneId, readonly [number, number]> = {
+  pacific: [112, 224],
+  mountain: [284, 248],
+  central: [512, 302],
+  eastern: [774, 294],
+};
 
 function getZoneTimeParts(date: Date, timeZone: string): ZoneTimeParts {
   try {
@@ -58,7 +74,6 @@ function getZoneTimeParts(date: Date, timeZone: string): ZoneTimeParts {
       second,
       dateLabel: `${weekday}, ${month} ${day}`,
       tzAbbr,
-      isDay: hour >= 6 && hour < 19,
     };
   } catch {
     return {
@@ -67,7 +82,6 @@ function getZoneTimeParts(date: Date, timeZone: string): ZoneTimeParts {
       second: date.getSeconds(),
       dateLabel: '',
       tzAbbr: timeZone,
-      isDay: true,
     };
   }
 }
@@ -115,221 +129,250 @@ function formatUtcOffset(offsetMinutes: number): string {
   return mins === 0 ? `UTC${sign}${hours}` : `UTC${sign}${hours}:${String(mins).padStart(2, '0')}`;
 }
 
-function UsTimeZoneMapClock({
-  zone,
-  hour,
-  minute,
-  second,
-  isDay,
-  isHome,
+function getSolarStatusMeta(terminator: UsSolarTerminator): {
+  icon: 'sunrise' | 'sunset' | 'day' | 'night';
+  label: string;
+} {
+  if (terminator.isLineOverUs && terminator.phase === 'sunrise') {
+    return { icon: 'sunrise', label: 'Sunrise line · Night west / Day east' };
+  }
+  if (terminator.isLineOverUs && terminator.phase === 'sunset') {
+    return { icon: 'sunset', label: 'Sunset line · Day west / Night east' };
+  }
+  const countdown =
+    terminator.nextCrossingMinutes !== null
+      ? formatDurationShort(terminator.nextCrossingMinutes)
+      : null;
+
+  if (terminator.phase === 'sunrise') {
+    return {
+      icon: 'sunrise',
+      label: countdown ? `Dawn approaching · Sunrise in ${countdown}` : 'Dawn approaching East Coast',
+    };
+  }
+  if (terminator.phase === 'sunset') {
+    return {
+      icon: 'sunset',
+      label: countdown ? `Dusk fading west · Sunrise in ${countdown}` : 'Dusk fading off West Coast',
+    };
+  }
+  if (terminator.phase === 'all-day') {
+    return {
+      icon: 'day',
+      label: countdown ? `Daylight across lower 48 · Sunset in ${countdown}` : 'Daylight across lower 48',
+    };
+  }
+  return {
+    icon: 'night',
+    label: countdown ? `Night across lower 48 · Sunrise in ${countdown}` : 'Night across lower 48',
+  };
+}
+
+function UsCombinedSunMap({
+  terminator,
+  homeZoneId,
   homePoint,
 }: {
-  zone: UsTimeZoneMapSpec;
-  hour: number;
-  minute: number;
-  second: number;
-  isDay: boolean;
-  isHome: boolean;
-  homePoint: [number, number] | null;
+  terminator: UsSolarTerminator;
+  homeZoneId: UsTimeZoneId | null;
+  homePoint: readonly [number, number] | null;
 }) {
-  const [vx, vy, vw, vh] = zone.viewBox;
-  const [cx, cy] = zone.clockCenter;
-  const r = zone.clockRadius;
-
-  const hourAngle = ((hour % 12) + minute / 60) * 30;
-  const minuteAngle = (minute + second / 60) * 6;
-  const secondAngle = second * 6;
-
-  // Scale strokes relative to each zone's viewBox height for uniform visual line weight
-  const unit = vh / 540;
-
-  // Show home location beacon if projected point lies clearly outside the clock bezel
-  const showHomeDot =
-    isHome &&
-    homePoint !== null &&
-    Math.hypot(homePoint[0] - cx, homePoint[1] - cy) > r * 1.08;
-
-  const usClipId = `tz-us-clip-${zone.id}`;
-  const zoneClipId = `tz-zone-clip-${zone.id}`;
-  const fadeMaskId = `tz-fade-mask-${zone.id}`;
-  const fadeGradId = `tz-fade-grad-${zone.id}`;
-  const shadowId = `tz-clock-shadow-${zone.id}`;
-
   return (
     <svg
-      className={`tz-map-svg ${isDay ? 'tz-clock-day' : 'tz-clock-night'} ${isHome ? 'tz-map-home' : ''}`}
-      viewBox={`${vx} ${vy} ${vw} ${vh}`}
+      className={`us-combined-map-svg us-solar-phase-${terminator.phase}`}
+      viewBox={US_LOWER_48_VIEWBOX}
       preserveAspectRatio="xMidYMid meet"
       role="img"
-      aria-label={`${zone.name} Time Zone map with analog clock`}
+      aria-label="Combined lower-48 US time zones map with live solar terminator line"
     >
       <defs>
-        <clipPath id={usClipId}>
+        <clipPath id="us-l48-outline-clip">
           <path d={US_OUTLINE_PATH} />
         </clipPath>
-        <clipPath id={zoneClipId}>
-          <path d={zone.zonePath} />
-        </clipPath>
-        <radialGradient id={fadeGradId} cx="50%" cy="50%" r="52%">
-          <stop offset="55%" stopColor="#ffffff" stopOpacity="1" />
-          <stop offset="88%" stopColor="#ffffff" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-        </radialGradient>
-        <mask id={fadeMaskId}>
-          <rect x={vx} y={vy} width={vw} height={vh} fill={`url(#${fadeGradId})`} />
-        </mask>
-        <filter id={shadowId} x="-35%" y="-35%" width="170%" height="170%">
+
+        <filter id="us-l48-drop-shadow" x="-6%" y="-6%" width="112%" height="114%">
           <feDropShadow
             dx="0"
-            dy={4 * unit}
-            stdDeviation={6.5 * unit}
+            dy="6"
+            stdDeviation="10"
             floodColor="#020617"
-            floodOpacity="0.45"
+            floodOpacity="0.34"
           />
+        </filter>
+
+        <filter id="us-sun-night-blur" x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur stdDeviation="20" />
+        </filter>
+
+        <filter id="us-sun-twilight-blur" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="11" />
+        </filter>
+
+        <filter id="us-sun-line-glow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="5.5" />
         </filter>
       </defs>
 
-      {/* Subtle feathered neighboring US context */}
-      <g mask={`url(#${fadeMaskId})`} className="tz-map-context">
-        <path
-          d={US_OUTLINE_PATH}
-          className="tz-context-land"
-          strokeWidth={1.4 * unit}
-          strokeLinejoin="round"
-        />
+      {/* Ambient silhouette base */}
+      <path
+        d={US_OUTLINE_PATH}
+        className="us-map-base"
+        filter="url(#us-l48-drop-shadow)"
+      />
+
+      {/* Everything clipped cleanly inside the lower-48 US outline */}
+      <g clipPath="url(#us-l48-outline-clip)">
+        {/* 4 Distinctly tinted time zones */}
+        {US_TIME_ZONES.map((zone) => (
+          <path
+            key={zone.id}
+            d={zone.zonePath}
+            className={`us-map-tz-fill us-map-tz-${zone.id} ${homeZoneId === zone.id ? 'us-map-tz-home' : ''}`}
+          />
+        ))}
+
+        {/* Internal state borders */}
         <path
           d={US_INTERNAL_BORDERS_PATH}
-          className="tz-context-borders"
-          strokeWidth={1.0 * unit}
+          className="us-map-state-borders"
+          strokeWidth="1.25"
         />
+
+        {/* Solar night veil (softly feathered twilight + deep night) */}
+        {terminator.nightPath && (
+          <path
+            d={terminator.nightPath}
+            className="us-map-night-twilight"
+            filter="url(#us-sun-twilight-blur)"
+          />
+        )}
+        {terminator.deepNightPath && (
+          <path
+            d={terminator.deepNightPath}
+            className="us-map-night-deep"
+            filter="url(#us-sun-night-blur)"
+          />
+        )}
+
+        {/* Warm atmospheric dawn/dusk horizon glow */}
+        {terminator.twilightBandPath && (
+          <path
+            d={terminator.twilightBandPath}
+            className={`us-map-twilight-band us-map-twilight-${terminator.phase}`}
+            filter="url(#us-sun-twilight-blur)"
+          />
+        )}
+
+        {/* Crisp interior US time zone boundary lines (drawn above night veil so lines stay sharp) */}
+        <g className="us-map-tz-dividers">
+          {US_TZ_DIVIDER_PATHS.map((d, idx) => (
+            <g key={idx}>
+              <path
+                d={d}
+                className="us-map-tz-divider-casing"
+                strokeWidth="4.4"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              <path
+                d={d}
+                className="us-map-tz-divider"
+                strokeWidth="2.1"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            </g>
+          ))}
+        </g>
+
+        {/* Luminous solar terminator ("sun line") */}
+        {terminator.sunLinePath && (
+          <g className={`us-map-sun-line-group us-map-sun-${terminator.phase}`}>
+            <path
+              d={terminator.sunLinePath}
+              className="us-map-sun-line-bloom"
+              strokeWidth="12"
+              strokeLinecap="round"
+              filter="url(#us-sun-line-glow)"
+            />
+            <path
+              d={terminator.sunLinePath}
+              className="us-map-sun-line-core"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+          </g>
+        )}
       </g>
 
-      {/* Active time zone landmass (US ∩ Time Zone) */}
-      <g clipPath={`url(#${usClipId})`}>
-        <path d={zone.zonePath} className="tz-zone-fill" />
-      </g>
+      {/* Outer lower-48 coastline and international borders */}
+      <path
+        d={US_OUTLINE_PATH}
+        className="us-map-outline"
+        strokeWidth="1.9"
+        strokeLinejoin="round"
+      />
 
-      {/* Internal state borders within this time zone */}
-      <g clipPath={`url(#${zoneClipId})`}>
-        <path
-          d={US_INTERNAL_BORDERS_PATH}
-          className="tz-zone-state-borders"
-          strokeWidth={1.35 * unit}
-        />
-      </g>
+      {/* Subtle zone watermark labels */}
+      {US_TIME_ZONES.map((zone) => {
+        const [baseX, baseY] = ZONE_LABEL_ANCHORS[zone.id];
+        let x = baseX;
+        let y = baseY;
 
-      {/* Crisp highlighted perimeter of this time zone (coastline + TZ boundary lines) */}
-      <g clipPath={`url(#${zoneClipId})`}>
-        <path
-          d={US_OUTLINE_PATH}
-          className="tz-zone-outline"
-          strokeWidth={2.5 * unit}
-          strokeLinejoin="round"
-        />
-      </g>
-      <g clipPath={`url(#${usClipId})`}>
-        <path
-          d={zone.dividerPath}
-          className="tz-zone-outline"
-          strokeWidth={2.5 * unit}
-          strokeLinejoin="round"
-        />
-      </g>
+        // Nudge watermark slightly if the home location beacon sits close to it
+        if (homePoint && Math.hypot(homePoint[0] - x, homePoint[1] - y) < 62) {
+          y = homePoint[1] > y ? y - 48 : y + 48;
+        }
 
-      {/* Subtle home location marker inside the home time zone */}
-      {showHomeDot && homePoint && (
-        <g className="tz-home-pin" aria-hidden="true">
+        return (
+          <text
+            key={zone.id}
+            x={x}
+            y={y}
+            textAnchor="middle"
+            dominantBaseline="central"
+            className={`us-map-zone-watermark us-map-zone-watermark-${zone.id}`}
+          >
+            {zone.shortCode}
+          </text>
+        );
+      })}
+
+      {/* Glowing sun node along the active sun line */}
+      {terminator.sunMarkerPoint && (
+        <g
+          className={`us-map-sun-marker us-map-sun-${terminator.phase}`}
+          aria-hidden="true"
+        >
           <circle
-            cx={homePoint[0]}
-            cy={homePoint[1]}
-            r={11 * unit}
-            className="tz-home-pin-halo"
+            cx={terminator.sunMarkerPoint[0]}
+            cy={terminator.sunMarkerPoint[1]}
+            r="14"
+            className="us-map-sun-marker-halo"
           />
           <circle
-            cx={homePoint[0]}
-            cy={homePoint[1]}
-            r={4.2 * unit}
-            className="tz-home-pin-dot"
-            strokeWidth={1.8 * unit}
+            cx={terminator.sunMarkerPoint[0]}
+            cy={terminator.sunMarkerPoint[1]}
+            r="5.5"
+            className="us-map-sun-marker-dot"
+            strokeWidth="2"
           />
         </g>
       )}
 
-      {/* Analog clock face positioned directly on the time zone map */}
-      <g className="tz-clock-face" filter={`url(#${shadowId})`}>
-        <circle
-          cx={cx}
-          cy={cy}
-          r={r}
-          className="tz-clock-dial"
-          strokeWidth={r * 0.062}
-        />
-        <circle
-          cx={cx}
-          cy={cy}
-          r={r * 0.92}
-          className="tz-clock-inner-ring"
-          strokeWidth={r * 0.015}
-        />
-
-        {Array.from({ length: 12 }).map((_, i) => {
-          const angle = i * 30;
-          const isTwelve = i === 0;
-          const isMajor = i % 3 === 0;
-          const outerY = cy - r * 0.84;
-          const innerY = cy - r * (isTwelve ? 0.64 : isMajor ? 0.68 : 0.76);
-          return (
-            <line
-              key={i}
-              x1={cx}
-              y1={outerY}
-              x2={cx}
-              y2={innerY}
-              transform={`rotate(${angle} ${cx} ${cy})`}
-              className={
-                isTwelve
-                  ? 'tz-clock-tick-twelve'
-                  : isMajor
-                    ? 'tz-clock-tick-major'
-                    : 'tz-clock-tick-minor'
-              }
-              strokeWidth={r * (isTwelve ? 0.072 : isMajor ? 0.056 : 0.03)}
-            />
-          );
-        })}
-
-        {/* Hour hand */}
-        <line
-          x1={cx}
-          y1={cy + r * 0.08}
-          x2={cx}
-          y2={cy - r * 0.48}
-          transform={`rotate(${hourAngle} ${cx} ${cy})`}
-          className="tz-clock-hand-hour"
-          strokeWidth={r * 0.09}
-        />
-        {/* Minute hand */}
-        <line
-          x1={cx}
-          y1={cy + r * 0.1}
-          x2={cx}
-          y2={cy - r * 0.7}
-          transform={`rotate(${minuteAngle} ${cx} ${cy})`}
-          className="tz-clock-hand-minute"
-          strokeWidth={r * 0.058}
-        />
-        {/* Second hand */}
-        <line
-          x1={cx}
-          y1={cy + r * 0.18}
-          x2={cx}
-          y2={cy - r * 0.74}
-          transform={`rotate(${secondAngle} ${cx} ${cy})`}
-          className="tz-clock-hand-second"
-          strokeWidth={r * 0.028}
-        />
-        <circle cx={cx} cy={cy} r={r * 0.072} className="tz-clock-center-dot" />
-      </g>
+      {/* Home location beacon */}
+      {homePoint && (
+        <g className="us-map-home-pin" aria-hidden="true">
+          <circle cx={homePoint[0]} cy={homePoint[1]} r="13" className="tz-home-pin-halo" />
+          <circle
+            cx={homePoint[0]}
+            cy={homePoint[1]}
+            r="4.6"
+            className="tz-home-pin-dot"
+            strokeWidth="2"
+          />
+        </g>
+      )}
     </svg>
   );
 }
@@ -346,18 +389,42 @@ export function WorldClockSlide({
     ? projectUsAlbers(homeLocation.longitude, homeLocation.latitude)
     : null;
 
+  // Recompute astronomical solar terminator & daylight states once per minute
+  const minuteBucket = Math.floor(now.getTime() / 60_000);
+  const { terminator, zoneDaylight } = useMemo(() => {
+    const sampleDate = new Date(minuteBucket * 60_000);
+    const term = computeUsSolarTerminator(sampleDate);
+    const daylightMap: Record<UsTimeZoneId, boolean> = {
+      pacific: isUsZoneDaylight(sampleDate, 'pacific'),
+      mountain: isUsZoneDaylight(sampleDate, 'mountain'),
+      central: isUsZoneDaylight(sampleDate, 'central'),
+      eastern: isUsZoneDaylight(sampleDate, 'eastern'),
+    };
+    return { terminator: term, zoneDaylight: daylightMap };
+  }, [minuteBucket]);
+
+  const solarStatus = getSolarStatusMeta(terminator);
+
   return (
     <section className="slide-panel world-clock-slide" aria-label="US Time Zones">
       <div className="slide-header">
         <div className="slide-header-left">
           <h2 className="slide-title">US Time Zones</h2>
         </div>
-        <span className="slide-subtitle">Pacific · Mountain · Central · Eastern</span>
+        <span className={`us-solar-status-pill us-solar-status-${solarStatus.icon}`}>
+          {solarStatus.icon === 'sunrise' && <Sunrise size={14} />}
+          {solarStatus.icon === 'sunset' && <Sunset size={14} />}
+          {solarStatus.icon === 'day' && <Sun size={14} />}
+          {solarStatus.icon === 'night' && <Moon size={14} />}
+          <span>{solarStatus.label}</span>
+        </span>
       </div>
 
-      <div className="world-clock-grid us-tz-grid">
+      {/* Digital time strip above the combined lower-48 map (West -> East) */}
+      <div className="world-clock-grid us-tz-strip">
         {US_TIME_ZONES.map((zone) => {
           const parts = getZoneTimeParts(now, zone.timezone);
+          const isDay = zoneDaylight[zone.id];
           const { time, period } = formatClock(now, zone.timezone, clockFormat, false);
           const zoneOffset = getOffsetMinutes(now, zone.timezone);
           const offsetDiff = zoneOffset - homeOffset;
@@ -369,31 +436,22 @@ export function WorldClockSlide({
           return (
             <div
               key={zone.id}
-              className={`world-clock-card us-tz-card ${parts.isDay ? 'city-day' : 'city-night'} ${isHome ? 'us-tz-card-home' : ''}`}
+              className={`world-clock-card us-tz-card us-tz-zone-${zone.id} ${isDay ? 'city-day' : 'city-night'} ${isHome ? 'us-tz-card-home' : ''}`}
             >
               <div className="world-clock-card-top">
                 <div className="world-clock-city-meta">
-                  <span className="world-clock-city-name">{zone.name}</span>
+                  <div className="world-clock-city-heading">
+                    <span className={`us-tz-swatch us-tz-swatch-${zone.id}`} aria-hidden="true" />
+                    <span className="world-clock-city-name">{zone.name}</span>
+                  </div>
                   <span className="world-clock-city-sub">{zone.cities}</span>
                 </div>
                 <span
                   className={`world-clock-offset-pill ${isHome && Math.abs(offsetDiff) < 1 ? 'us-tz-pill-home' : ''}`}
                 >
-                  {parts.isDay ? <Sun size={13} /> : <Moon size={13} />}
+                  {isDay ? <Sun size={12} /> : <Moon size={12} />}
                   {relLabel}
                 </span>
-              </div>
-
-              <div className="us-tz-map-stage">
-                <UsTimeZoneMapClock
-                  zone={zone}
-                  hour={parts.hour}
-                  minute={parts.minute}
-                  second={parts.second}
-                  isDay={parts.isDay}
-                  isHome={isHome}
-                  homePoint={isHome ? projectedHome : null}
-                />
               </div>
 
               <div className="world-clock-digital">
@@ -410,6 +468,15 @@ export function WorldClockSlide({
             </div>
           );
         })}
+      </div>
+
+      {/* Combined lower-48 map with tinted time zones and live sun line */}
+      <div className="us-combined-map-stage">
+        <UsCombinedSunMap
+          terminator={terminator}
+          homeZoneId={homeZoneId}
+          homePoint={projectedHome}
+        />
       </div>
     </section>
   );

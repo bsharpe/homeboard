@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   US_INTERNAL_BORDERS_PATH,
+  US_LOWER_48_VIEWBOX,
   US_OUTLINE_PATH,
   US_TIME_ZONES,
+  US_TZ_DIVIDER_PATHS,
   projectUsAlbers,
+  projectUsAlbersUnclamped,
   resolveUsTimeZoneId,
 } from './usTimeZoneMaps';
 
@@ -63,6 +66,19 @@ describe('usTimeZoneMaps', () => {
     // Out-of-bounds coordinates (e.g. Honolulu, London) return null
     expect(projectUsAlbers(-157.8583, 21.3069)).toBeNull();
     expect(projectUsAlbers(-0.1276, 51.5072)).toBeNull();
+
+    // Unclamped projection still handles slightly extended coordinates for clipped overlays
+    const northCanada = projectUsAlbersUnclamped(-96, 55);
+    expect(northCanada).not.toBeNull();
+    expect(northCanada![1]).toBeLessThan(0);
+  });
+
+  it('exports combined lower-48 viewBox and 3 deduplicated interior time zone dividers', () => {
+    expect(US_LOWER_48_VIEWBOX).toMatch(/^\d+ \d+ \d+ \d+$/);
+    expect(US_TZ_DIVIDER_PATHS).toHaveLength(3);
+    for (const d of US_TZ_DIVIDER_PATHS) {
+      expect(d.startsWith('M')).toBe(true);
+    }
   });
 
   it('resolves common US IANA timezones to their contiguous US zone ID', () => {
