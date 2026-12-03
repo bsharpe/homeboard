@@ -30,18 +30,97 @@ interface RainViewerResponse {
   };
 }
 
-const RADAR_ZOOM = 7;
+export const MAP_ZOOM = 9;
+export const RADAR_ZOOM = 7; // RainViewer public API max supported zoom
 const TILE_SIZE = 256;
-const GRID_COLS = 5;
-const GRID_ROWS = 3;
+const RADAR_TILE_RESOLUTION = 512;
+const GRID_COLS = 7;
+const GRID_ROWS = 5;
 
-function latLonToTileFloat(lat: number, lon: number, zoom: number) {
+export function latLonToTileFloat(lat: number, lon: number, zoom: number) {
   const n = 2 ** zoom;
   const x = ((lon + 180) / 360) * n;
   const latRad = (lat * Math.PI) / 180;
   const y =
     ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
   return { x, y, n };
+}
+
+export function buildRadarTileGrid(latitude: number, longitude: number) {
+  const { x, y, n } = latLonToTileFloat(latitude, longitude, MAP_ZOOM);
+  const centerTileX = Math.floor(x);
+  const centerTileY = Math.floor(y);
+  const halfCols = Math.floor(GRID_COLS / 2);
+  const halfRows = Math.floor(GRID_ROWS / 2);
+
+  const canvasWidth = GRID_COLS * TILE_SIZE;
+  const canvasHeight = GRID_ROWS * TILE_SIZE;
+  const originWorldPxX = (centerTileX - halfCols) * TILE_SIZE;
+  const originWorldPxY = (centerTileY - halfRows) * TILE_SIZE;
+
+  // Exact pixel offset of the home coordinate within the map tile canvas
+  const pinPxX = x * TILE_SIZE - originWorldPxX;
+  const pinPxY = y * TILE_SIZE - originWorldPxY;
+
+  const mapTiles: Array<{ key: string; tx: number; ty: number; left: number; top: number }> = [];
+  for (let row = 0; row < GRID_ROWS; row++) {
+    for (let col = 0; col < GRID_COLS; col++) {
+      const rawTx = centerTileX - halfCols + col;
+      const tx = ((rawTx % n) + n) % n;
+      const ty = centerTileY - halfRows + row;
+      if (ty >= 0 && ty < n) {
+        mapTiles.push({
+          key: `${rawTx}-${ty}`,
+          tx,
+          ty,
+          left: col * TILE_SIZE,
+          top: row * TILE_SIZE,
+        });
+      }
+    }
+  }
+
+  // Compute the minimal set of RainViewer tiles at RADAR_ZOOM that cover the MAP_ZOOM canvas
+  const radarScale = 2 ** (MAP_ZOOM - RADAR_ZOOM);
+  const radarDisplaySize = TILE_SIZE * radarScale;
+  const radarN = 2 ** RADAR_ZOOM;
+  const minRx = Math.floor(originWorldPxX / radarDisplaySize);
+  const maxRx = Math.floor((originWorldPxX + canvasWidth - 1) / radarDisplaySize);
+  const minRy = Math.floor(originWorldPxY / radarDisplaySize);
+  const maxRy = Math.floor((originWorldPxY + canvasHeight - 1) / radarDisplaySize);
+
+  const radarTiles: Array<{
+    key: string;
+    tx: number;
+    ty: number;
+    left: number;
+    top: number;
+    size: number;
+  }> = [];
+
+  for (let ry = minRy; ry <= maxRy; ry++) {
+    if (ry < 0 || ry >= radarN) continue;
+    for (let rx = minRx; rx <= maxRx; rx++) {
+      const tx = ((rx % radarN) + radarN) % radarN;
+      radarTiles.push({
+        key: `${rx}-${ry}`,
+        tx,
+        ty: ry,
+        left: rx * radarDisplaySize - originWorldPxX,
+        top: ry * radarDisplaySize - originWorldPxY,
+        size: radarDisplaySize,
+      });
+    }
+  }
+
+  return {
+    mapTiles,
+    radarTiles,
+    canvasWidth,
+    canvasHeight,
+    offsetX: canvasWidth / 2 - pinPxX,
+    offsetY: canvasHeight / 2 - pinPxY,
+  };
 }
 
 function formatLocalTimeFromIso(iso: string, clockFormat: '12h' | '24h' = '12h'): string {
@@ -109,39 +188,10 @@ export function ForecastRadarSlide({
     return () => window.clearInterval(id);
   }, [frames.length]);
 
-  const tileGrid = useMemo(() => {
-    const { x, y, n } = latLonToTileFloat(location.latitude, location.longitude, RADAR_ZOOM);
-    const centerTileX = Math.floor(x);
-    const centerTileY = Math.floor(y);
-    const halfCols = Math.floor(GRID_COLS / 2);
-    const halfRows = Math.floor(GRID_ROWS / 2);
-
-    // Exact pixel offset of the home coordinate within the 5x3 tile canvas
-    const pinPxX = (x - (centerTileX - halfCols)) * TILE_SIZE;
-    const pinPxY = (y - (centerTileY - halfRows)) * TILE_SIZE;
-    const canvasWidth = GRID_COLS * TILE_SIZE;
-    const canvasHeight = GRID_ROWS * TILE_SIZE;
-
-    const tiles: Array<{ key: string; tx: number; ty: number; col: number; row: number }> = [];
-    for (let row = 0; row < GRID_ROWS; row++) {
-      for (let col = 0; col < GRID_COLS; col++) {
-        const rawTx = centerTileX - halfCols + col;
-        const tx = ((rawTx % n) + n) % n;
-        const ty = centerTileY - halfRows + row;
-        if (ty >= 0 && ty < n) {
-          tiles.push({ key: `${tx}-${ty}`, tx, ty, col, row });
-        }
-      }
-    }
-
-    return {
-      tiles,
-      canvasWidth,
-      canvasHeight,
-      offsetX: canvasWidth / 2 - pinPxX,
-      offsetY: canvasHeight / 2 - pinPxY,
-    };
-  }, [location.latitude, location.longitude]);
+  const tileGrid = useMemo(
+    () => buildRadarTileGrid(location.latitude, location.longitude),
+    [location.latitude, location.longitude],
+  );
 
   const todayKey = getDateKeyInTimeZone(now, timezone);
   const forecastDays = weather?.daily.slice(0, 5) ?? [];
@@ -285,28 +335,59 @@ export function ForecastRadarSlide({
               transform: `translate(calc(-50% + ${tileGrid.offsetX}px), calc(-50% + ${tileGrid.offsetY}px))`,
             }}
           >
-            {tileGrid.tiles.map((tile) => {
-              const baseUrl = `https://server.arcgisonline.com/ArcGIS/rest/services/${esriBaseLayer}/MapServer/tile/${RADAR_ZOOM}/${tile.ty}/${tile.tx}`;
-              const refUrl = `https://server.arcgisonline.com/ArcGIS/rest/services/${esriRefLayer}/MapServer/tile/${RADAR_ZOOM}/${tile.ty}/${tile.tx}`;
-              const radarUrl = activeFrame
-                ? `${radarHost}${activeFrame.path}/256/${RADAR_ZOOM}/${tile.tx}/${tile.ty}/2/1_1.png`
-                : null;
+            {tileGrid.mapTiles.map((tile) => {
+              const baseUrl = `https://server.arcgisonline.com/ArcGIS/rest/services/${esriBaseLayer}/MapServer/tile/${MAP_ZOOM}/${tile.ty}/${tile.tx}`;
 
               return (
                 <div
-                  key={tile.key}
+                  key={`base-${tile.key}`}
                   className="radar-tile-cell"
                   style={{
-                    left: `${tile.col * TILE_SIZE}px`,
-                    top: `${tile.row * TILE_SIZE}px`,
+                    left: `${tile.left}px`,
+                    top: `${tile.top}px`,
                     width: `${TILE_SIZE}px`,
                     height: `${TILE_SIZE}px`,
                   }}
                 >
                   <img src={baseUrl} alt="" className="radar-base-tile" draggable={false} />
-                  {radarUrl && (
+                </div>
+              );
+            })}
+
+            {activeFrame &&
+              tileGrid.radarTiles.map((tile) => {
+                const radarUrl = `${radarHost}${activeFrame.path}/${RADAR_TILE_RESOLUTION}/${RADAR_ZOOM}/${tile.tx}/${tile.ty}/2/1_1.png`;
+
+                return (
+                  <div
+                    key={`radar-${tile.key}`}
+                    className="radar-tile-cell"
+                    style={{
+                      left: `${tile.left}px`,
+                      top: `${tile.top}px`,
+                      width: `${tile.size}px`,
+                      height: `${tile.size}px`,
+                    }}
+                  >
                     <img src={radarUrl} alt="" className="radar-overlay-tile" draggable={false} />
-                  )}
+                  </div>
+                );
+              })}
+
+            {tileGrid.mapTiles.map((tile) => {
+              const refUrl = `https://server.arcgisonline.com/ArcGIS/rest/services/${esriRefLayer}/MapServer/tile/${MAP_ZOOM}/${tile.ty}/${tile.tx}`;
+
+              return (
+                <div
+                  key={`ref-${tile.key}`}
+                  className="radar-tile-cell"
+                  style={{
+                    left: `${tile.left}px`,
+                    top: `${tile.top}px`,
+                    width: `${TILE_SIZE}px`,
+                    height: `${TILE_SIZE}px`,
+                  }}
+                >
                   <img src={refUrl} alt="" className="radar-base-tile" draggable={false} />
                 </div>
               );
@@ -316,6 +397,36 @@ export function ForecastRadarSlide({
           <div className="radar-home-pin" title={location.name}>
             <span className="radar-home-ring" />
             <span className="radar-home-dot" />
+          </div>
+        </div>
+
+        <div className="radar-legend-overlay" aria-label="Precipitation intensity legend">
+          <div className="radar-legend">
+            <div className="radar-legend-group">
+              <span className="radar-legend-title">Rain</span>
+              <div className="radar-legend-scale">
+                <div className="radar-legend-bar radar-legend-bar-rain" />
+                <div className="radar-legend-labels">
+                  <span>Light</span>
+                  <span>Mod</span>
+                  <span>Heavy</span>
+                  <span>Extreme</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="radar-legend-divider" aria-hidden="true" />
+
+            <div className="radar-legend-group radar-legend-group-snow">
+              <span className="radar-legend-title">Snow</span>
+              <div className="radar-legend-scale">
+                <div className="radar-legend-bar radar-legend-bar-snow" />
+                <div className="radar-legend-labels">
+                  <span>Light</span>
+                  <span>Heavy</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
