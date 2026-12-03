@@ -1,5 +1,7 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { buildSparklinePaths } from './StocksSlide';
+import { buildSparklinePaths, StocksSlide } from './StocksSlide';
 
 describe('buildSparklinePaths', () => {
   it('returns null when fewer than 2 valid data points exist', () => {
@@ -19,5 +21,40 @@ describe('buildSparklinePaths', () => {
     const result = buildSparklinePaths([50, 50, 50], 220, 96);
     expect(result).not.toBeNull();
     expect(result!.linePath).toBe('M 2 44.5 L 110 44.5 L 218 44.5');
+  });
+});
+
+describe('StocksSlide layout', () => {
+  it('renders dollar change below price and percent change in its own block', () => {
+    const html = renderToStaticMarkup(
+      createElement(StocksSlide, {
+        now: new Date('2026-12-03T15:45:00-07:00'),
+        timezone: 'America/Denver',
+        market: {
+          fetchedAt: '2026-12-03T15:44:00-07:00',
+          stale: false,
+          isMarketOpen: true,
+          tradingDate: '2026-12-03',
+          quotes: [
+            {
+              symbol: 'SPY',
+              name: 'SPDR S&P 500 ETF Trust',
+              price: 598.42,
+              previousClose: 594.24,
+              changePercent: 0.7,
+              tradingDate: '2026-12-03',
+              isMarketOpen: true,
+              history: [590, 594.24, 598.42],
+            },
+          ],
+        },
+      })
+    );
+
+    expect(html).toContain('<div class="stock-card-price">$598.42</div>');
+    expect(html).toContain('<span>+$4.18</span>');
+    expect(html).not.toContain('(+$0.70%)');
+    expect(html).not.toContain('(+0.70%)');
+    expect(html).toContain('<div class="stock-card-percent stock-change-up">+0.70%</div>');
   });
 });

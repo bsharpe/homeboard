@@ -198,19 +198,23 @@ export function StocksSlide({ now, timezone, market }: StocksSlideProps) {
                   )}
                 </div>
 
-                <div className="stock-card-metrics">
-                  <div className="stock-card-price">${formatMoney(quote.price)}</div>
-                  <div className={`stock-card-change stock-change-${direction}`}>
-                    {direction === 'up' ? (
-                      <TrendingUp className="stock-card-trend-icon" strokeWidth={2.2} />
-                    ) : direction === 'down' ? (
-                      <TrendingDown className="stock-card-trend-icon" strokeWidth={2.2} />
-                    ) : (
-                      <Minus className="stock-card-trend-icon" strokeWidth={2.2} />
-                    )}
-                    <span>
-                      {dollarText} ({pctText})
-                    </span>
+                <div className="stock-card-bottom">
+                  <div className="stock-card-metrics">
+                    <div className="stock-card-price">${formatMoney(quote.price)}</div>
+                    <div className={`stock-card-change stock-change-${direction}`}>
+                      {direction === 'up' ? (
+                        <TrendingUp className="stock-card-trend-icon" strokeWidth={2.2} />
+                      ) : direction === 'down' ? (
+                        <TrendingDown className="stock-card-trend-icon" strokeWidth={2.2} />
+                      ) : (
+                        <Minus className="stock-card-trend-icon" strokeWidth={2.2} />
+                      )}
+                      <span>{dollarText}</span>
+                    </div>
+                  </div>
+
+                  <div className={`stock-card-percent stock-change-${direction}`}>
+                    {pctText}
                   </div>
                 </div>
               </article>

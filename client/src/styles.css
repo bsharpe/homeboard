@@ -3533,7 +3533,7 @@ body.board-mode::-webkit-scrollbar {
 }
 
 .stock-card-symbol {
-  font-size: clamp(2.15rem, 3vw, 2.95rem);
+  font-size: clamp(2.69rem, 3.75vw, 3.69rem);
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1.05;
@@ -3541,11 +3541,11 @@ body.board-mode::-webkit-scrollbar {
 }
 
 .stocks-card-grid-hero .stock-card-symbol {
-  font-size: clamp(2.4rem, 3.3vw, 3.3rem);
+  font-size: clamp(3rem, 4.125vw, 4.125rem);
 }
 
 .stocks-card-grid-compact .stock-card-symbol {
-  font-size: clamp(1.55rem, 2.05vw, 2rem);
+  font-size: clamp(1.94rem, 2.56vw, 2.5rem);
 }
 
 .stock-sparkline {
@@ -3603,10 +3603,51 @@ body.board-mode::-webkit-scrollbar {
   font-size: 0.72rem;
 }
 
+.stock-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  min-width: 0;
+}
+
+.stocks-card-grid-compact .stock-card-bottom {
+  gap: 14px;
+}
+
 .stock-card-metrics {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.stock-card-percent {
+  flex: 0 0 42%;
+  max-width: 330px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: clamp(2.6rem, 3.8vw, 4.1rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stocks-card-grid-hero .stock-card-percent {
+  flex-basis: 44%;
+  max-width: 360px;
+  font-size: clamp(3rem, 4.4vw, 4.75rem);
+}
+
+.stocks-card-grid-compact .stock-card-percent {
+  flex-basis: 40%;
+  font-size: clamp(1.85rem, 2.45vw, 2.6rem);
 }
 
 .stock-card-price {
