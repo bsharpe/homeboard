@@ -57,4 +57,62 @@ describe('StocksSlide layout', () => {
     expect(html).not.toContain('(+0.70%)');
     expect(html).toContain('<div class="stock-card-percent stock-change-up">+0.70%</div>');
   });
+
+  it('renders an Opens in countdown pill in the header within 1 hour before market open', () => {
+    const html = renderToStaticMarkup(
+      createElement(StocksSlide, {
+        now: new Date('2026-12-04T08:47:42-05:00'),
+        timezone: 'America/Denver',
+        market: {
+          fetchedAt: '2026-12-04T08:45:00-05:00',
+          stale: false,
+          isMarketOpen: false,
+          tradingDate: '2026-12-03',
+          quotes: [
+            {
+              symbol: 'SPY',
+              price: 598.42,
+              previousClose: 594.24,
+              changePercent: 0.7,
+              tradingDate: '2026-12-03',
+              isMarketOpen: false,
+            },
+          ],
+        },
+      })
+    );
+
+    expect(html).toContain('Market Closed · Thu, Dec 3');
+    expect(html).toContain('stocks-countdown-opens');
+    expect(html).toContain('Opens in 42m 18s');
+  });
+
+  it('renders a Closes in countdown pill in the header within 1 hour before market close', () => {
+    const html = renderToStaticMarkup(
+      createElement(StocksSlide, {
+        now: new Date('2026-12-04T15:18:15-05:00'),
+        timezone: 'America/Denver',
+        market: {
+          fetchedAt: '2026-12-04T15:15:00-05:00',
+          stale: false,
+          isMarketOpen: true,
+          tradingDate: '2026-12-04',
+          quotes: [
+            {
+              symbol: 'SPY',
+              price: 598.42,
+              previousClose: 594.24,
+              changePercent: 0.7,
+              tradingDate: '2026-12-04',
+              isMarketOpen: true,
+            },
+          ],
+        },
+      })
+    );
+
+    expect(html).toContain('Market Open · Live');
+    expect(html).toContain('stocks-countdown-closes');
+    expect(html).toContain('Closes in 41m 45s');
+  });
 });

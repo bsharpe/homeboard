@@ -3424,23 +3424,90 @@ body.board-mode::-webkit-scrollbar {
 }
 
 /* Stocks Slide */
+.stocks-header-left {
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.stocks-status-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .stocks-status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: 10px;
+  padding: 9px 20px;
   border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border-subtle);
+  font-size: clamp(1.05rem, 1.4vw, 1.4rem);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  color: var(--text-primary);
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  white-space: nowrap;
+}
+
+.stocks-status-pill .market-live-dot,
+.stocks-status-pill .market-closed-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.stocks-status-pill .market-live-dot {
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.85);
+}
+
+.stocks-status-pill .market-closed-dot {
+  background: var(--text-muted);
 }
 
 .stocks-status-pill.is-live {
   color: #6ee7b7;
-  border-color: rgba(52, 211, 153, 0.35);
-  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.16);
+  box-shadow: 0 0 18px rgba(52, 211, 153, 0.12);
+}
+
+.stocks-countdown-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: clamp(1.05rem, 1.4vw, 1.4rem);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+}
+
+.stocks-countdown-opens {
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.stocks-countdown-closes {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+.stocks-countdown-icon {
+  width: 0.95em;
+  height: 0.95em;
+  flex-shrink: 0;
 }
 
 .stocks-card-grid {
@@ -3703,6 +3770,31 @@ body.board-mode::-webkit-scrollbar {
 
 .stock-change-flat {
   color: var(--text-secondary);
+}
+
+[data-theme='light'] .stocks-status-pill {
+  color: #334155;
+  background: rgba(15, 23, 42, 0.07);
+  border-color: rgba(15, 23, 42, 0.18);
+}
+
+[data-theme='light'] .stocks-status-pill.is-live {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: none;
+}
+
+[data-theme='light'] .stocks-countdown-opens {
+  color: #0369a1;
+  background: rgba(14, 165, 233, 0.14);
+  border-color: rgba(14, 165, 233, 0.42);
+}
+
+[data-theme='light'] .stocks-countdown-closes {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.45);
 }
 
 [data-theme='light'] .stock-card {

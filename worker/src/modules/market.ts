@@ -109,12 +109,19 @@ function parseYahooQuote(symbol: string, raw: YahooChartResponse): MarketQuote {
   }
 
   const regularPeriod = meta.currentTradingPeriod?.regular;
+  const regularSession =
+    typeof regularPeriod?.start === 'number' &&
+    Number.isFinite(regularPeriod.start) &&
+    typeof regularPeriod?.end === 'number' &&
+    Number.isFinite(regularPeriod.end) &&
+    regularPeriod.end > regularPeriod.start
+      ? { start: regularPeriod.start, end: regularPeriod.end }
+      : undefined;
   const nowSec = Math.floor(Date.now() / 1000);
   const isMarketOpen =
-    typeof regularPeriod?.start === 'number' &&
-    typeof regularPeriod?.end === 'number' &&
-    nowSec >= regularPeriod.start &&
-    nowSec < regularPeriod.end;
+    regularSession !== undefined &&
+    nowSec >= regularSession.start &&
+    nowSec < regularSession.end;
 
   const rawPct = previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : 0;
 
@@ -141,6 +148,7 @@ function parseYahooQuote(symbol: string, raw: YahooChartResponse): MarketQuote {
     changePercent: Math.round(rawPct * 100) / 100,
     tradingDate,
     isMarketOpen,
+    ...(regularSession ? { regularSession } : {}),
     ...(history ? { history } : {}),
   };
 }
@@ -217,11 +225,14 @@ export async function resolveMarket(
     throw new Error(errors.join('; ') || 'Market fetch failed');
   }
 
+  const regularSession = quotes.find((q) => q.regularSession)?.regularSession;
+
   return {
     fetchedAt: new Date().toISOString(),
     stale: false,
     isMarketOpen: quotes.some((q) => q.isMarketOpen),
     tradingDate: quotes[0].tradingDate,
+    ...(regularSession ? { regularSession } : {}),
     quotes,
   };
 }

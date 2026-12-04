@@ -167,6 +167,11 @@ export interface WeatherData {
   daily: DailyForecastItem[];
 }
 
+export interface MarketTradingSession {
+  start: number; // Unix epoch seconds for regular session open
+  end: number;   // Unix epoch seconds for regular session close
+}
+
 export interface MarketQuote {
   symbol: string;
   name?: string;
@@ -175,6 +180,7 @@ export interface MarketQuote {
   changePercent: number;
   tradingDate: string; // YYYY-MM-DD (America/New_York)
   isMarketOpen: boolean;
+  regularSession?: MarketTradingSession;
   history?: number[]; // Daily closing prices over ~30 calendar days (oldest -> newest)
 }
 
@@ -183,6 +189,7 @@ export interface MarketData {
   stale: boolean;
   isMarketOpen: boolean;
   tradingDate: string;
+  regularSession?: MarketTradingSession;
   quotes: MarketQuote[];
 }
 

@@ -1,7 +1,8 @@
 import { useId } from 'react';
-import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
+import { Clock, Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { MarketData } from '../../../shared/types';
 import { getDateKeyInTimeZone, parseDateKey } from '../utils/date';
+import { getMarketSessionStatus } from '../utils/marketSession';
 
 interface StocksSlideProps {
   now: Date;
@@ -22,14 +23,14 @@ function formatMoney(value: number): string {
 
 function formatSessionLabel(tradingDate: string, todayKey: string, isOpen: boolean): string {
   if (isOpen) return 'Market Open · Live';
-  if (tradingDate === todayKey) return 'Market Close';
+  if (tradingDate === todayKey) return 'Market Closed';
   const weekday = new Intl.DateTimeFormat('en-US', {
     timeZone: 'UTC',
     weekday: 'short',
     month: 'short',
     day: 'numeric',
   }).format(parseDateKey(tradingDate));
-  return `Close · ${weekday}`;
+  return `Market Closed · ${weekday}`;
 }
 
 export function buildSparklinePaths(
@@ -126,6 +127,7 @@ function getGridClassName(count: number): string {
 export function StocksSlide({ now, timezone, market }: StocksSlideProps) {
   const todayKey = getDateKeyInTimeZone(now, timezone);
   const quotes = market?.quotes ?? [];
+  const sessionStatus = market ? getMarketSessionStatus(now, market) : null;
 
   const updatedLabel = market?.fetchedAt
     ? new Intl.DateTimeFormat('en-US', {
@@ -137,14 +139,29 @@ export function StocksSlide({ now, timezone, market }: StocksSlideProps) {
 
   return (
     <section className="slide-panel stocks-slide" aria-label="Markets & Stocks">
-      <div className="slide-header">
-        <div className="slide-header-left">
+      <div className="slide-header stocks-slide-header">
+        <div className="slide-header-left stocks-header-left">
           <h2 className="slide-title">Markets</h2>
-          {market && (
-            <span className={`stocks-status-pill ${market.isMarketOpen ? 'is-live' : ''}`}>
-              {market.isMarketOpen && <span className="market-live-dot" aria-hidden="true" />}
-              {formatSessionLabel(market.tradingDate, todayKey, market.isMarketOpen)}
-            </span>
+          {market && sessionStatus && (
+            <div className="stocks-status-group">
+              <span
+                className={`stocks-status-pill ${sessionStatus.isOpen ? 'is-live' : 'is-closed'}`}
+              >
+                <span
+                  className={sessionStatus.isOpen ? 'market-live-dot' : 'market-closed-dot'}
+                  aria-hidden="true"
+                />
+                {formatSessionLabel(market.tradingDate, todayKey, sessionStatus.isOpen)}
+              </span>
+              {sessionStatus.countdown && (
+                <span
+                  className={`stocks-countdown-pill stocks-countdown-${sessionStatus.countdown.kind}`}
+                >
+                  <Clock className="stocks-countdown-icon" strokeWidth={2.2} aria-hidden="true" />
+                  <span>{sessionStatus.countdown.label}</span>
+                </span>
+              )}
+            </div>
           )}
         </div>
         {updatedLabel && (

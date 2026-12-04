@@ -125,12 +125,19 @@ export function parseYahooChartQuote(
   }
 
   const regularPeriod = meta.currentTradingPeriod?.regular;
+  const regularSession =
+    typeof regularPeriod?.start === 'number' &&
+    Number.isFinite(regularPeriod.start) &&
+    typeof regularPeriod?.end === 'number' &&
+    Number.isFinite(regularPeriod.end) &&
+    regularPeriod.end > regularPeriod.start
+      ? { start: regularPeriod.start, end: regularPeriod.end }
+      : undefined;
   const nowSec = Math.floor(nowMs / 1000);
   const isMarketOpen =
-    typeof regularPeriod?.start === 'number' &&
-    typeof regularPeriod?.end === 'number' &&
-    nowSec >= regularPeriod.start &&
-    nowSec < regularPeriod.end;
+    regularSession !== undefined &&
+    nowSec >= regularSession.start &&
+    nowSec < regularSession.end;
 
   const rawPct = previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : 0;
   const changePercent = Math.round(rawPct * 100) / 100;
@@ -158,6 +165,7 @@ export function parseYahooChartQuote(
     changePercent,
     tradingDate,
     isMarketOpen,
+    ...(regularSession ? { regularSession } : {}),
     ...(history ? { history } : {}),
   };
 }
@@ -220,11 +228,13 @@ export class MarketService {
     }
 
     if (quotes.length > 0) {
+      const regularSession = quotes.find((q) => q.regularSession)?.regularSession;
       this.cache = {
         fetchedAt: new Date().toISOString(),
         stale: false,
         isMarketOpen: quotes.some((q) => q.isMarketOpen),
         tradingDate: quotes[0].tradingDate,
+        ...(regularSession ? { regularSession } : {}),
         quotes,
       };
       this.lastError = errors.length > 0 ? errors.join('; ') : undefined;
