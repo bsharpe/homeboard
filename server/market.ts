@@ -1,4 +1,4 @@
-import type { MarketData, MarketQuote } from '../shared/types.js';
+import type { MarketData, MarketQuote, MarketTradingSession } from '../shared/types.js';
 
 export const DEFAULT_MARKET_SYMBOLS = ['SPY', 'QQQ'] as const;
 
@@ -16,7 +16,15 @@ export interface YahooChartResponse {
         previousClose?: number;
         chartPreviousClose?: number;
         currentTradingPeriod?: {
+          pre?: {
+            start?: number;
+            end?: number;
+          };
           regular?: {
+            start?: number;
+            end?: number;
+          };
+          post?: {
             start?: number;
             end?: number;
           };
@@ -51,6 +59,25 @@ export function epochToNyDateKey(epochSec: number): string {
 
 function isFinitePositive(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function parseTradingSession(
+  period?: { start?: number; end?: number }
+): MarketTradingSession | undefined {
+  if (
+    typeof period?.start === 'number' &&
+    Number.isFinite(period.start) &&
+    typeof period?.end === 'number' &&
+    Number.isFinite(period.end) &&
+    period.end > period.start
+  ) {
+    return { start: period.start, end: period.end };
+  }
+  return undefined;
+}
+
+function isWithinSession(nowSec: number, session?: MarketTradingSession): boolean {
+  return session !== undefined && nowSec >= session.start && nowSec < session.end;
 }
 
 export function parseYahooChartQuote(
@@ -124,20 +151,14 @@ export function parseYahooChartQuote(
     throw new Error(`No usable price data for ${symbol}`);
   }
 
-  const regularPeriod = meta.currentTradingPeriod?.regular;
-  const regularSession =
-    typeof regularPeriod?.start === 'number' &&
-    Number.isFinite(regularPeriod.start) &&
-    typeof regularPeriod?.end === 'number' &&
-    Number.isFinite(regularPeriod.end) &&
-    regularPeriod.end > regularPeriod.start
-      ? { start: regularPeriod.start, end: regularPeriod.end }
-      : undefined;
+  const preSession = parseTradingSession(meta.currentTradingPeriod?.pre);
+  const regularSession = parseTradingSession(meta.currentTradingPeriod?.regular);
+  const postSession = parseTradingSession(meta.currentTradingPeriod?.post);
   const nowSec = Math.floor(nowMs / 1000);
   const isMarketOpen =
-    regularSession !== undefined &&
-    nowSec >= regularSession.start &&
-    nowSec < regularSession.end;
+    isWithinSession(nowSec, preSession) ||
+    isWithinSession(nowSec, regularSession) ||
+    isWithinSession(nowSec, postSession);
 
   const rawPct = previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : 0;
   const changePercent = Math.round(rawPct * 100) / 100;
@@ -165,7 +186,9 @@ export function parseYahooChartQuote(
     changePercent,
     tradingDate,
     isMarketOpen,
+    ...(preSession ? { preSession } : {}),
     ...(regularSession ? { regularSession } : {}),
+    ...(postSession ? { postSession } : {}),
     ...(history ? { history } : {}),
   };
 }
@@ -228,13 +251,17 @@ export class MarketService {
     }
 
     if (quotes.length > 0) {
+      const preSession = quotes.find((q) => q.preSession)?.preSession;
       const regularSession = quotes.find((q) => q.regularSession)?.regularSession;
+      const postSession = quotes.find((q) => q.postSession)?.postSession;
       this.cache = {
         fetchedAt: new Date().toISOString(),
         stale: false,
         isMarketOpen: quotes.some((q) => q.isMarketOpen),
         tradingDate: quotes[0].tradingDate,
+        ...(preSession ? { preSession } : {}),
         ...(regularSession ? { regularSession } : {}),
+        ...(postSession ? { postSession } : {}),
         quotes,
       };
       this.lastError = errors.length > 0 ? errors.join('; ') : undefined;

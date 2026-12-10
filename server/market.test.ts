@@ -172,4 +172,43 @@ describe('parseYahooChartQuote', () => {
     expect(quote.previousClose).toBe(229.88);
     expect(quote.history).toEqual([225.12, 229.88, 232.4]);
   });
+
+  it('extracts pre/regular/post trading periods and reports extended hours as open', () => {
+    const preStart = Date.UTC(2026, 11, 9, 9, 0, 0) / 1000; // 4:00 AM ET
+    const regStart = Date.UTC(2026, 11, 9, 14, 30, 0) / 1000; // 9:30 AM ET
+    const regEnd = Date.UTC(2026, 11, 9, 21, 0, 0) / 1000; // 4:00 PM ET
+    const postEnd = Date.UTC(2026, 11, 10, 1, 0, 0) / 1000; // 8:00 PM ET
+
+    const raw: YahooChartResponse = {
+      chart: {
+        result: [
+          {
+            meta: {
+              symbol: 'SPY',
+              regularMarketPrice: 724.75,
+              regularMarketTime: regEnd,
+              currentTradingPeriod: {
+                pre: { start: preStart, end: regStart },
+                regular: { start: regStart, end: regEnd },
+                post: { start: regEnd, end: postEnd },
+              },
+            },
+            timestamp: [
+              Date.UTC(2026, 11, 8, 14, 30, 0) / 1000,
+              Date.UTC(2026, 11, 9, 14, 30, 0) / 1000,
+            ],
+            indicators: { quote: [{ close: [724.36, 724.75] }] },
+          },
+        ],
+      },
+    };
+
+    // 7:26 PM ET (after-hours)
+    const quote = parseYahooChartQuote('SPY', raw, Date.UTC(2026, 11, 10, 0, 26, 0));
+
+    expect(quote.isMarketOpen).toBe(true);
+    expect(quote.preSession).toEqual({ start: preStart, end: regStart });
+    expect(quote.regularSession).toEqual({ start: regStart, end: regEnd });
+    expect(quote.postSession).toEqual({ start: regEnd, end: postEnd });
+  });
 });

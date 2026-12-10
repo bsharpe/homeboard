@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { Clock, Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { MarketData } from '../../../shared/types';
 import { getDateKeyInTimeZone, parseDateKey } from '../utils/date';
-import { getMarketSessionStatus } from '../utils/marketSession';
+import { getMarketSessionStatus, type MarketSessionPhase } from '../utils/marketSession';
 
 interface StocksSlideProps {
   now: Date;
@@ -21,16 +21,33 @@ function formatMoney(value: number): string {
   return NUMBER_FORMATTER.format(value);
 }
 
-function formatSessionLabel(tradingDate: string, todayKey: string, isOpen: boolean): string {
-  if (isOpen) return 'Market Open · Live';
-  if (tradingDate === todayKey) return 'Market Closed';
-  const weekday = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'UTC',
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  }).format(parseDateKey(tradingDate));
-  return `Market Closed · ${weekday}`;
+function formatSessionLabel(
+  tradingDate: string,
+  todayKey: string,
+  phase: MarketSessionPhase
+): string {
+  switch (phase) {
+    case 'regular':
+      return 'Market Open · Live';
+    case 'pre':
+      return 'Market Open · Pre-Market';
+    case 'post':
+      return 'Market Open · After-Hours';
+    case 'overnight':
+      return 'Market Open · Overnight';
+    case 'pause':
+      return 'Market Closed · Daily Pause';
+    case 'closed': {
+      if (tradingDate === todayKey) return 'Market Closed';
+      const weekday = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'UTC',
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+      }).format(parseDateKey(tradingDate));
+      return `Market Closed · ${weekday}`;
+    }
+  }
 }
 
 export function buildSparklinePaths(
@@ -145,13 +162,25 @@ export function StocksSlide({ now, timezone, market }: StocksSlideProps) {
           {market && sessionStatus && (
             <div className="stocks-status-group">
               <span
-                className={`stocks-status-pill ${sessionStatus.isOpen ? 'is-live' : 'is-closed'}`}
+                className={`stocks-status-pill ${
+                  sessionStatus.phase === 'regular'
+                    ? 'is-live'
+                    : sessionStatus.isOpen
+                      ? 'is-extended'
+                      : 'is-closed'
+                }`}
               >
                 <span
-                  className={sessionStatus.isOpen ? 'market-live-dot' : 'market-closed-dot'}
+                  className={
+                    sessionStatus.phase === 'regular'
+                      ? 'market-live-dot'
+                      : sessionStatus.isOpen
+                        ? 'market-extended-dot'
+                        : 'market-closed-dot'
+                  }
                   aria-hidden="true"
                 />
-                {formatSessionLabel(market.tradingDate, todayKey, sessionStatus.isOpen)}
+                {formatSessionLabel(market.tradingDate, todayKey, sessionStatus.phase)}
               </span>
               {sessionStatus.countdown && (
                 <span

@@ -896,6 +896,14 @@ body.board-mode::-webkit-scrollbar {
   box-shadow: 0 0 6px rgba(52, 211, 153, 0.7);
 }
 
+.market-extended-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-sky);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.7);
+}
+
 .market-change-row {
   display: flex;
   align-items: center;
@@ -3453,6 +3461,7 @@ body.board-mode::-webkit-scrollbar {
 }
 
 .stocks-status-pill .market-live-dot,
+.stocks-status-pill .market-extended-dot,
 .stocks-status-pill .market-closed-dot {
   width: 10px;
   height: 10px;
@@ -3464,6 +3473,10 @@ body.board-mode::-webkit-scrollbar {
   box-shadow: 0 0 10px rgba(52, 211, 153, 0.85);
 }
 
+.stocks-status-pill .market-extended-dot {
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+}
+
 .stocks-status-pill .market-closed-dot {
   background: var(--text-muted);
 }
@@ -3473,6 +3486,13 @@ body.board-mode::-webkit-scrollbar {
   border-color: rgba(52, 211, 153, 0.45);
   background: rgba(52, 211, 153, 0.16);
   box-shadow: 0 0 18px rgba(52, 211, 153, 0.12);
+}
+
+.stocks-status-pill.is-extended {
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.15);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.12);
 }
 
 .stocks-countdown-pill {
@@ -3782,6 +3802,13 @@ body.board-mode::-webkit-scrollbar {
   color: #047857;
   background: rgba(16, 185, 129, 0.14);
   border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: none;
+}
+
+[data-theme='light'] .stocks-status-pill.is-extended {
+  color: #0369a1;
+  background: rgba(14, 165, 233, 0.14);
+  border-color: rgba(14, 165, 233, 0.42);
   box-shadow: none;
 }
 

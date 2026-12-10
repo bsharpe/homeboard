@@ -17,6 +17,7 @@ import {
 import { WeatherIcon } from './WeatherIcon';
 import { getEventDelight } from '../utils/eventDelight';
 import { EventDelightIcon } from './EventDelightIcon';
+import { getMarketSessionStatus, type MarketSessionPhase } from '../utils/marketSession';
 
 interface AgendaSidebarProps {
   now: Date;
@@ -30,14 +31,31 @@ interface AgendaSidebarProps {
   showForecast?: boolean;
 }
 
-function formatMarketSessionLabel(tradingDate: string, todayKey: string, isOpen: boolean): string {
-  if (isOpen) return 'Live';
-  if (tradingDate === todayKey) return 'Close';
-  const weekday = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'UTC',
-    weekday: 'short',
-  }).format(parseDateKey(tradingDate));
-  return `${weekday} close`;
+function formatMarketSessionLabel(
+  tradingDate: string,
+  todayKey: string,
+  phase: MarketSessionPhase
+): string {
+  switch (phase) {
+    case 'regular':
+      return 'Live';
+    case 'pre':
+      return 'Pre-Mkt';
+    case 'post':
+      return 'After-Hrs';
+    case 'overnight':
+      return 'Overnight';
+    case 'pause':
+      return 'Paused';
+    case 'closed': {
+      if (tradingDate === todayKey) return 'Close';
+      const weekday = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'UTC',
+        weekday: 'short',
+      }).format(parseDateKey(tradingDate));
+      return `${weekday} close`;
+    }
+  }
 }
 
 export function AgendaSidebar({
@@ -53,6 +71,7 @@ export function AgendaSidebar({
 }: AgendaSidebarProps) {
   const groups = buildAgendaGroups(now, timezone, display.agendaDays, eventsByDay);
   const todayKey = getDateKeyInTimeZone(now, timezone);
+  const marketSession = market ? getMarketSessionStatus(now, market) : null;
 
   const abbrevByCalendarId = new Map<string, string>();
   for (const cal of calendarStatus) {
@@ -183,8 +202,10 @@ export function AgendaSidebar({
               const sessionLabel = formatMarketSessionLabel(
                 quote.tradingDate,
                 todayKey,
-                quote.isMarketOpen
+                marketSession?.phase ?? (quote.isMarketOpen ? 'regular' : 'closed')
               );
+              const sessionPhase = marketSession?.phase ?? (quote.isMarketOpen ? 'regular' : 'closed');
+              const isExtended = marketSession?.isExtended ?? false;
 
               return (
                 <div
@@ -195,7 +216,10 @@ export function AgendaSidebar({
                   <div className="market-tile-top">
                     <span className="market-symbol">{quote.symbol}</span>
                     <span className="market-session">
-                      {quote.isMarketOpen && <span className="market-live-dot" aria-hidden="true" />}
+                      {sessionPhase === 'regular' && (
+                        <span className="market-live-dot" aria-hidden="true" />
+                      )}
+                      {isExtended && <span className="market-extended-dot" aria-hidden="true" />}
                       {sessionLabel}
                     </span>
                   </div>

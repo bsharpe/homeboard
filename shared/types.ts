@@ -168,8 +168,8 @@ export interface WeatherData {
 }
 
 export interface MarketTradingSession {
-  start: number; // Unix epoch seconds for regular session open
-  end: number;   // Unix epoch seconds for regular session close
+  start: number; // Unix epoch seconds for session open
+  end: number;   // Unix epoch seconds for session close
 }
 
 export interface MarketQuote {
@@ -180,7 +180,9 @@ export interface MarketQuote {
   changePercent: number;
   tradingDate: string; // YYYY-MM-DD (America/New_York)
   isMarketOpen: boolean;
+  preSession?: MarketTradingSession;
   regularSession?: MarketTradingSession;
+  postSession?: MarketTradingSession;
   history?: number[]; // Daily closing prices over ~30 calendar days (oldest -> newest)
 }
 
@@ -189,7 +191,9 @@ export interface MarketData {
   stale: boolean;
   isMarketOpen: boolean;
   tradingDate: string;
+  preSession?: MarketTradingSession;
   regularSession?: MarketTradingSession;
+  postSession?: MarketTradingSession;
   quotes: MarketQuote[];
 }
 
