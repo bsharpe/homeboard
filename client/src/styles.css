@@ -3194,12 +3194,11 @@ body.board-mode::-webkit-scrollbar {
   padding: 7px 14px;
   border-radius: 12px;
   font-size: 0.84rem;
-  line-height: 1.25;
+  line-height: 1.3;
   border: 1px solid rgba(245, 158, 11, 0.4);
   background: rgba(245, 158, 11, 0.14);
   color: #fde68a;
   overflow: hidden;
-  white-space: nowrap;
   flex-shrink: 0;
 }
 
@@ -3240,11 +3239,16 @@ body.board-mode::-webkit-scrollbar {
 
 .weather-alert-event {
   font-weight: 700;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
 .weather-alert-headline {
-  opacity: 0.92;
+  opacity: 0.94;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
 }

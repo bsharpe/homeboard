@@ -23,6 +23,7 @@ import {
   resolveBoardTheme,
 } from '../utils/atmosphere';
 import { getHourInTimeZone, mapEventsByDay } from '../utils/date';
+import { getWeatherAlertGist, getWeatherAlertTooltip } from '../utils/weatherAlert';
 
 const DEFAULT_SLIDES: BoardSlideId[] = [
   'calendar',
@@ -281,26 +282,28 @@ export function BoardPage({ onOpenSettings }: BoardPageProps) {
           onOpenSettings={onOpenSettings}
         />
 
-        {board.weatherAlerts && board.weatherAlerts.length > 0 && (
-          <div
-            className={`weather-alert-banner weather-alert-${board.weatherAlerts[0].severity.toLowerCase()}`}
-            role="status"
-          >
-            <AlertTriangle size={16} className="weather-alert-icon" />
-            <span className="weather-alert-event">{board.weatherAlerts[0].event}</span>
-            {board.weatherAlerts[0].headline &&
-              board.weatherAlerts[0].headline !== board.weatherAlerts[0].event && (
-                <span className="weather-alert-headline">
-                  — {board.weatherAlerts[0].headline}
+        {board.weatherAlerts && board.weatherAlerts.length > 0 && (() => {
+          const primaryAlert = board.weatherAlerts[0];
+          const gist = getWeatherAlertGist(primaryAlert);
+          return (
+            <div
+              className={`weather-alert-banner weather-alert-${primaryAlert.severity.toLowerCase()}`}
+              role="status"
+              title={getWeatherAlertTooltip(primaryAlert)}
+            >
+              <AlertTriangle size={16} className="weather-alert-icon" />
+              <span className="weather-alert-event">{primaryAlert.event}</span>
+              {gist && (
+                <span className="weather-alert-headline">— {gist}</span>
+              )}
+              {board.weatherAlerts.length > 1 && (
+                <span className="weather-alert-more">
+                  +{board.weatherAlerts.length - 1} more
                 </span>
               )}
-            {board.weatherAlerts.length > 1 && (
-              <span className="weather-alert-more">
-                +{board.weatherAlerts.length - 1} more
-              </span>
-            )}
-          </div>
-        )}
+            </div>
+          );
+        })()}
 
         <div className="board-stage" key={activeSlide}>
           {activeSlide === 'calendar' && (

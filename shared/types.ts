@@ -201,6 +201,8 @@ export interface WeatherAlert {
   id: string;
   event: string;
   headline: string;
+  summary?: string;
+  description?: string;
   severity: WeatherAlertSeverity;
   urgency?: string;
   startsAt?: string;
