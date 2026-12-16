@@ -4070,143 +4070,621 @@ body.board-mode::-webkit-scrollbar {
   white-space: nowrap;
 }
 
-/* Combined Lower-48 US Time Zones & Solar Terminator Map */
-.us-combined-map-stage {
+/* Earth Sun Globe, Axial Tilt & Solstices/Equinoxes Stage */
+.earth-header-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.earth-special-header-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #fef3c7;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(234, 88, 12, 0.22));
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  box-shadow: 0 0 18px -4px rgba(245, 158, 11, 0.45);
+  white-space: nowrap;
+}
+
+.earth-globe-stage {
   flex: 1;
   min-height: 0;
   width: 100%;
+  display: grid;
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr) minmax(270px, 340px);
+  gap: 18px;
+  align-items: stretch;
+  padding: 2px 4px 0;
+}
+
+.earth-globe-center {
+  min-width: 0;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
-  padding: 4px 12px 2px;
 }
 
-.us-combined-map-svg {
+.earth-globe-canvas-wrap {
   width: 100%;
   height: 100%;
-  max-height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.earth-globe-canvas {
+  display: block;
+}
+
+/* Shared observatory side panels */
+.earth-side-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(170deg, rgba(15, 23, 42, 0.62), rgba(9, 13, 24, 0.44));
+  overflow: hidden;
+}
+
+.earth-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.earth-panel-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.earth-tilt-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  white-space: nowrap;
+}
+
+/* Axial tilt SVG diagram */
+.earth-tilt-diagram-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.earth-tilt-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 175px;
   display: block;
   overflow: visible;
 }
 
-.us-map-base {
-  fill: rgba(15, 23, 42, 0.65);
-  stroke: none;
-}
-
-/* Distinct translucent tints per US time zone */
-.us-map-tz-pacific {
-  fill: rgba(56, 189, 248, 0.34);
-}
-
-.us-map-tz-mountain {
-  fill: rgba(245, 158, 11, 0.32);
-}
-
-.us-map-tz-central {
-  fill: rgba(52, 211, 153, 0.3);
-}
-
-.us-map-tz-eastern {
-  fill: rgba(167, 139, 250, 0.32);
-}
-
-.us-map-tz-home {
-  filter: brightness(1.1);
-}
-
-.us-map-state-borders {
+.tilt-sun-ray line,
+.tilt-sun-ray polyline {
   fill: none;
-  stroke: rgba(248, 250, 252, 0.24);
+  stroke: rgba(251, 191, 36, 0.46);
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-/* Night shadow veil & twilight transition */
-.us-map-night-twilight {
-  fill: rgba(5, 10, 26, 0.22);
-}
-
-.us-map-night-deep {
-  fill: rgba(3, 7, 20, 0.48);
-}
-
-.us-map-twilight-band {
-  fill: rgba(251, 191, 36, 0.2);
-}
-
-.us-map-twilight-sunset {
-  fill: rgba(251, 146, 60, 0.22);
-}
-
-/* Crisp interior US time zone boundary lines */
-.us-map-tz-divider-casing {
+.tilt-sun-ray-main line,
+.tilt-sun-ray-main polyline {
   fill: none;
-  stroke: rgba(7, 11, 22, 0.62);
+  stroke: rgba(253, 224, 71, 0.85);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.us-map-tz-divider {
+.tilt-sun-label {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  fill: rgba(253, 224, 71, 0.76);
+}
+
+.tilt-ref-line {
+  stroke: rgba(148, 163, 184, 0.34);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.tilt-angle-wedge {
+  fill: rgba(251, 191, 36, 0.22);
+  stroke: rgba(251, 191, 36, 0.56);
+  stroke-width: 1;
+}
+
+.tilt-equator-line {
+  stroke: rgba(248, 250, 252, 0.65);
+  stroke-width: 1.15;
+}
+
+.tilt-tropic-line {
+  stroke: rgba(253, 224, 71, 0.5);
+  stroke-width: 0.9;
+  stroke-dasharray: 2.5 2.5;
+}
+
+.tilt-polar-line {
+  stroke: rgba(186, 230, 253, 0.48);
+  stroke-width: 0.85;
+  stroke-dasharray: 2 2.5;
+}
+
+.tilt-night-half {
+  fill: rgba(3, 8, 22, 0.68);
+}
+
+.tilt-terminator-line {
+  stroke: rgba(254, 243, 199, 0.92);
+  stroke-width: 1.7;
+}
+
+.tilt-sphere-outline {
   fill: none;
-  stroke: rgba(248, 250, 252, 0.9);
+  stroke: rgba(148, 163, 184, 0.42);
+  stroke-width: 1.2;
 }
 
-/* Luminous solar terminator ("sun line") */
-.us-map-sun-line-bloom {
-  fill: none;
-  stroke: rgba(251, 191, 36, 0.78);
+.tilt-axis-rod {
+  stroke: rgba(241, 245, 249, 0.88);
+  stroke-width: 1.65;
+  stroke-linecap: round;
 }
 
-.us-map-sun-sunset .us-map-sun-line-bloom {
-  stroke: rgba(251, 146, 60, 0.82);
+.tilt-pole-badge {
+  fill: rgba(15, 23, 42, 0.92);
+  stroke: rgba(226, 232, 240, 0.8);
+  stroke-width: 1.1;
 }
 
-.us-map-sun-line-core {
-  fill: none;
-  stroke: #fef3c7;
+.tilt-pole-text {
+  font-size: 8.5px;
+  font-weight: 800;
+  fill: #f8fafc;
 }
 
-.us-map-sun-marker-halo {
-  fill: rgba(251, 191, 36, 0.3);
+.tilt-subsolar-halo {
+  fill: rgba(251, 191, 36, 0.34);
 }
 
-.us-map-sun-sunset .us-map-sun-marker-halo {
-  fill: rgba(251, 146, 60, 0.32);
-}
-
-.us-map-sun-marker-dot {
+.tilt-subsolar-dot {
   fill: #fef3c7;
   stroke: #f59e0b;
+  stroke-width: 1.2;
 }
 
-.us-map-outline {
-  fill: none;
-  stroke: rgba(226, 232, 240, 0.52);
+.earth-tilt-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
-/* Subtle cartographic zone code watermarks */
-.us-map-zone-watermark {
-  font-size: 24px;
+.earth-tilt-primary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.earth-tilt-angle {
+  font-size: clamp(1.55rem, 2.2vw, 2.05rem);
   font-weight: 800;
-  letter-spacing: 0.12em;
-  fill: rgba(248, 250, 252, 0.56);
-  paint-order: stroke;
-  stroke: rgba(7, 11, 22, 0.52);
-  stroke-width: 4px;
-  stroke-linejoin: round;
-  pointer-events: none;
-  user-select: none;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  line-height: 1;
 }
 
-/* Home location beacon */
-.tz-home-pin-halo {
-  fill: rgba(245, 158, 11, 0.28);
+.earth-tilt-obliquity {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.tz-home-pin-dot {
-  fill: #f59e0b;
-  stroke: #fffbeb;
+.earth-tilt-caption {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
-/* Light theme overrides for US Time Zones slide */
+.earth-tilt-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.earth-metric-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.earth-metric-label {
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+}
+
+.earth-metric-value {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.earth-metric-sub {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+/* Solstices & Equinoxes Panel */
+.earth-countdown-pill-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.25);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.earth-special-spotlight {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: 13px;
+  background: linear-gradient(155deg, rgba(245, 158, 11, 0.2), rgba(234, 88, 12, 0.1));
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(254, 243, 199, 0.22),
+    0 10px 26px -14px rgba(245, 158, 11, 0.55);
+}
+
+.earth-special-spring-equinox {
+  background: linear-gradient(155deg, rgba(52, 211, 153, 0.2), rgba(16, 185, 129, 0.08));
+  border-color: rgba(52, 211, 153, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(209, 250, 229, 0.22),
+    0 10px 26px -14px rgba(52, 211, 153, 0.5);
+}
+
+.earth-special-winter-solstice {
+  background: linear-gradient(155deg, rgba(56, 189, 248, 0.2), rgba(245, 158, 11, 0.14));
+  border-color: rgba(125, 211, 252, 0.52);
+  box-shadow:
+    inset 0 1px 0 rgba(224, 242, 254, 0.22),
+    0 10px 26px -14px rgba(56, 189, 248, 0.45);
+}
+
+.earth-special-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.earth-special-icon-wrap {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.24);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+}
+
+.earth-special-winter-solstice .earth-special-icon-wrap {
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(125, 211, 252, 0.42);
+}
+
+.earth-special-spring-equinox .earth-special-icon-wrap {
+  color: #d1fae5;
+  background: rgba(52, 211, 153, 0.22);
+  border-color: rgba(52, 211, 153, 0.42);
+}
+
+.earth-special-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.earth-special-kicker {
+  font-size: 0.67rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #fde68a;
+}
+
+.earth-special-winter-solstice .earth-special-kicker {
+  color: #bae6fd;
+}
+
+.earth-special-spring-equinox .earth-special-kicker {
+  color: #a7f3d0;
+}
+
+.earth-special-name {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.earth-special-days-badge {
+  font-size: 0.82rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #0f172a;
+  background: #fde68a;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.earth-special-winter-solstice .earth-special-days-badge {
+  background: #bae6fd;
+}
+
+.earth-special-spring-equinox .earth-special-days-badge {
+  background: #a7f3d0;
+}
+
+.earth-special-detail {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.earth-special-desc {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.earth-countdown-steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  padding-top: 4px;
+}
+
+.earth-countdown-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.earth-countdown-step-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.earth-countdown-step.step-passed .earth-countdown-step-bar {
+  background: rgba(253, 224, 71, 0.65);
+}
+
+.earth-countdown-step.step-current .earth-countdown-step-bar {
+  background: #fde68a;
+  box-shadow: 0 0 8px rgba(253, 224, 71, 0.8);
+}
+
+.earth-special-winter-solstice .earth-countdown-step.step-passed .earth-countdown-step-bar {
+  background: rgba(125, 211, 252, 0.62);
+}
+
+.earth-special-winter-solstice .earth-countdown-step.step-current .earth-countdown-step-bar {
+  background: #bae6fd;
+  box-shadow: 0 0 8px rgba(125, 211, 252, 0.85);
+}
+
+.earth-countdown-step-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.earth-countdown-step.step-current .earth-countdown-step-label {
+  color: var(--text-primary);
+}
+
+/* Calm next milestone card when outside the 5-day window */
+.earth-next-milestone-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 13px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+}
+
+.earth-next-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.earth-next-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+}
+
+.earth-next-days {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent-amber);
+  font-variant-numeric: tabular-nums;
+}
+
+.earth-next-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-primary);
+}
+
+.earth-next-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.earth-next-meta {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.earth-next-desc {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Year milestones compact list */
+.earth-milestones-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.earth-milestone-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 0.8rem;
+}
+
+.earth-milestone-past {
+  opacity: 0.56;
+}
+
+.earth-milestone-active {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(251, 191, 36, 0.36);
+}
+
+.earth-milestone-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.earth-milestone-icon-spring-equinox {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.14);
+}
+
+.earth-milestone-icon-summer-solstice {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.16);
+}
+
+.earth-milestone-icon-autumn-equinox {
+  color: #fb923c;
+  background: rgba(251, 146, 60, 0.16);
+}
+
+.earth-milestone-icon-winter-solstice {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.earth-milestone-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.earth-milestone-date {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.earth-milestone-status {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.earth-milestone-countdown .earth-milestone-status,
+.earth-milestone-today .earth-milestone-status {
+  color: #fde68a;
+}
+
+/* Light theme overrides for Earth & US Time Zones slide */
 .board-viewport[data-theme='light'] .us-solar-status-pill {
   background: rgba(15, 23, 42, 0.05);
 }
@@ -4228,6 +4706,13 @@ body.board-mode::-webkit-scrollbar {
   color: #3730a3;
   background: rgba(79, 70, 229, 0.1);
   border-color: rgba(79, 70, 229, 0.26);
+}
+
+.board-viewport[data-theme='light'] .earth-special-header-pill {
+  color: #92400e;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(251, 146, 60, 0.14));
+  border-color: rgba(217, 119, 6, 0.45);
+  box-shadow: none;
 }
 
 .board-viewport[data-theme='light'] .us-tz-zone-pacific {
@@ -4265,61 +4750,151 @@ body.board-mode::-webkit-scrollbar {
   border-color: rgba(217, 119, 6, 0.36);
 }
 
-.board-viewport[data-theme='light'] .us-map-base {
-  fill: rgba(255, 255, 255, 0.82);
+.board-viewport[data-theme='light'] .earth-side-panel {
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.86), rgba(241, 245, 249, 0.72));
 }
 
-.board-viewport[data-theme='light'] .us-map-tz-pacific {
-  fill: rgba(2, 132, 199, 0.25);
+.board-viewport[data-theme='light'] .earth-tilt-badge {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.1);
+  border-color: rgba(2, 132, 199, 0.25);
 }
 
-.board-viewport[data-theme='light'] .us-map-tz-mountain {
-  fill: rgba(217, 119, 6, 0.24);
+.board-viewport[data-theme='light'] .tilt-sun-ray line,
+.board-viewport[data-theme='light'] .tilt-sun-ray polyline {
+  stroke: rgba(217, 119, 6, 0.45);
 }
 
-.board-viewport[data-theme='light'] .us-map-tz-central {
-  fill: rgba(5, 150, 105, 0.23);
+.board-viewport[data-theme='light'] .tilt-sun-ray-main line,
+.board-viewport[data-theme='light'] .tilt-sun-ray-main polyline {
+  stroke: rgba(217, 119, 6, 0.86);
 }
 
-.board-viewport[data-theme='light'] .us-map-tz-eastern {
-  fill: rgba(124, 58, 237, 0.23);
+.board-viewport[data-theme='light'] .tilt-sun-label {
+  fill: #b45309;
 }
 
-.board-viewport[data-theme='light'] .us-map-state-borders {
-  stroke: rgba(15, 23, 42, 0.2);
+.board-viewport[data-theme='light'] .tilt-ref-line {
+  stroke: rgba(71, 85, 105, 0.35);
 }
 
-.board-viewport[data-theme='light'] .us-map-night-twilight {
-  fill: rgba(15, 23, 42, 0.2);
+.board-viewport[data-theme='light'] .tilt-axis-rod {
+  stroke: #1e293b;
 }
 
-.board-viewport[data-theme='light'] .us-map-night-deep {
-  fill: rgba(15, 23, 42, 0.42);
+.board-viewport[data-theme='light'] .tilt-pole-badge {
+  fill: #ffffff;
+  stroke: #334155;
 }
 
-.board-viewport[data-theme='light'] .us-map-tz-divider-casing {
-  stroke: rgba(255, 255, 255, 0.72);
+.board-viewport[data-theme='light'] .tilt-pole-text {
+  fill: #0f172a;
 }
 
-.board-viewport[data-theme='light'] .us-map-tz-divider {
-  stroke: rgba(15, 23, 42, 0.76);
+.board-viewport[data-theme='light'] .earth-countdown-pill-tag {
+  color: #92400e;
+  background: rgba(217, 119, 6, 0.16);
+  border-color: rgba(217, 119, 6, 0.36);
 }
 
-.board-viewport[data-theme='light'] .us-map-sun-line-bloom {
-  stroke: rgba(217, 119, 6, 0.75);
+.board-viewport[data-theme='light'] .earth-special-spotlight {
+  background: linear-gradient(155deg, rgba(254, 243, 199, 0.85), rgba(255, 237, 213, 0.72));
+  border-color: rgba(217, 119, 6, 0.42);
+  box-shadow: 0 8px 20px -14px rgba(217, 119, 6, 0.35);
 }
 
-.board-viewport[data-theme='light'] .us-map-sun-line-core {
-  stroke: #fffbeb;
+.board-viewport[data-theme='light'] .earth-special-winter-solstice {
+  background: linear-gradient(155deg, rgba(224, 242, 254, 0.9), rgba(254, 243, 199, 0.65));
+  border-color: rgba(2, 132, 199, 0.4);
 }
 
-.board-viewport[data-theme='light'] .us-map-outline {
-  stroke: rgba(15, 23, 42, 0.34);
+.board-viewport[data-theme='light'] .earth-special-spring-equinox {
+  background: linear-gradient(155deg, rgba(209, 250, 229, 0.85), rgba(236, 253, 245, 0.75));
+  border-color: rgba(5, 150, 105, 0.4);
 }
 
-.board-viewport[data-theme='light'] .us-map-zone-watermark {
-  fill: rgba(15, 23, 42, 0.56);
-  stroke: rgba(255, 255, 255, 0.76);
+.board-viewport[data-theme='light'] .earth-special-icon-wrap {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(217, 119, 6, 0.34);
+}
+
+.board-viewport[data-theme='light'] .earth-special-winter-solstice .earth-special-icon-wrap {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.14);
+  border-color: rgba(2, 132, 199, 0.34);
+}
+
+.board-viewport[data-theme='light'] .earth-special-spring-equinox .earth-special-icon-wrap {
+  color: #047857;
+  background: rgba(5, 150, 105, 0.14);
+  border-color: rgba(5, 150, 105, 0.34);
+}
+
+.board-viewport[data-theme='light'] .earth-special-kicker {
+  color: #b45309;
+}
+
+.board-viewport[data-theme='light'] .earth-special-winter-solstice .earth-special-kicker {
+  color: #0369a1;
+}
+
+.board-viewport[data-theme='light'] .earth-special-spring-equinox .earth-special-kicker {
+  color: #047857;
+}
+
+.board-viewport[data-theme='light'] .earth-special-days-badge {
+  color: #ffffff;
+  background: #d97706;
+}
+
+.board-viewport[data-theme='light'] .earth-special-winter-solstice .earth-special-days-badge {
+  background: #0284c7;
+}
+
+.board-viewport[data-theme='light'] .earth-special-spring-equinox .earth-special-days-badge {
+  background: #059669;
+}
+
+.board-viewport[data-theme='light'] .earth-countdown-step-bar {
+  background: rgba(15, 23, 42, 0.12);
+}
+
+.board-viewport[data-theme='light'] .earth-countdown-step.step-current .earth-countdown-step-bar {
+  background: #d97706;
+  box-shadow: none;
+}
+
+.board-viewport[data-theme='light'] .earth-special-winter-solstice .earth-countdown-step.step-current .earth-countdown-step-bar {
+  background: #0284c7;
+  box-shadow: none;
+}
+
+.board-viewport[data-theme='light'] .earth-next-milestone-card,
+.board-viewport[data-theme='light'] .earth-milestone-row {
+  background: rgba(15, 23, 42, 0.035);
+}
+
+.board-viewport[data-theme='light'] .earth-milestone-active {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(217, 119, 6, 0.32);
+}
+
+.board-viewport[data-theme='light'] .earth-milestone-countdown .earth-milestone-status,
+.board-viewport[data-theme='light'] .earth-milestone-today .earth-milestone-status {
+  color: #b45309;
+}
+
+@media (max-width: 1120px) {
+  .earth-globe-stage {
+    grid-template-columns: minmax(210px, 250px) minmax(0, 1fr) minmax(225px, 275px);
+    gap: 12px;
+  }
+
+  .earth-side-panel {
+    padding: 12px;
+    gap: 9px;
+  }
 }
 
 @media (max-width: 1024px) {
@@ -4349,6 +4924,77 @@ body.board-mode::-webkit-scrollbar {
 
   .world-clock-footer {
     padding-top: 5px;
+    font-size: 0.73rem;
+  }
+
+  .earth-side-panel {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .earth-tilt-svg {
+    max-height: 118px;
+  }
+
+  .earth-tilt-angle {
+    font-size: 1.4rem;
+  }
+
+  .earth-tilt-caption {
+    font-size: 0.76rem;
+  }
+
+  .earth-tilt-metrics {
+    padding-top: 6px;
+    gap: 4px;
+  }
+
+  .earth-metric-value {
+    font-size: 0.78rem;
+  }
+
+  .earth-metric-sub {
+    font-size: 0.71rem;
+  }
+
+  .earth-special-spotlight {
+    padding: 8px 10px;
+    gap: 4px;
+  }
+
+  .earth-special-icon-wrap {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .earth-special-name {
+    font-size: 0.94rem;
+  }
+
+  .earth-special-days-badge {
+    font-size: 0.74rem;
+    padding: 3px 8px;
+  }
+
+  .earth-special-detail {
+    font-size: 0.74rem;
+  }
+
+  .earth-special-desc {
+    font-size: 0.7rem;
+  }
+
+  .earth-countdown-steps {
+    padding-top: 2px;
+  }
+
+  .earth-milestones-list {
+    gap: 4px;
+  }
+
+  .earth-milestone-row {
+    padding: 4px 7px;
     font-size: 0.73rem;
   }
 }

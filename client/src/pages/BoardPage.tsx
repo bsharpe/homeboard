@@ -35,7 +35,7 @@ const DEFAULT_SLIDES: BoardSlideId[] = [
 const SLIDE_META: Record<BoardSlideId, { label: string }> = {
   calendar: { label: 'Calendar' },
   stocks: { label: 'Stocks' },
-  'world-clock': { label: 'US Time Zones' },
+  'world-clock': { label: 'Earth & Time Zones' },
   'forecast-radar': { label: 'Forecast & Radar' },
 };
 
@@ -341,6 +341,7 @@ export function BoardPage({ onOpenSettings }: BoardPageProps) {
               now={now}
               homeTimezone={timezone}
               clockFormat={board.display.clockFormat}
+              theme={resolvedTheme}
               homeLocation={board.location}
             />
           )}
