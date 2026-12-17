@@ -343,6 +343,7 @@ export function BoardPage({ onOpenSettings }: BoardPageProps) {
               clockFormat={board.display.clockFormat}
               theme={resolvedTheme}
               homeLocation={board.location}
+              slideDurationSeconds={rotationEnabled ? rotationIntervalSec : undefined}
             />
           )}
 

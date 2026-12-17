@@ -43,6 +43,7 @@ interface WorldClockSlideProps {
     latitude: number;
     longitude: number;
   };
+  slideDurationSeconds?: number;
 }
 
 interface ZoneTimeParts {
@@ -546,6 +547,7 @@ export function WorldClockSlide({
   clockFormat,
   theme = 'dark',
   homeLocation,
+  slideDurationSeconds,
 }: WorldClockSlideProps) {
   const homeOffset = getOffsetMinutes(now, homeTimezone);
   const homeZoneId = resolveUsTimeZoneId(homeTimezone);
@@ -666,6 +668,7 @@ export function WorldClockSlide({
             theme={theme}
             homeLocation={homeLocation}
             activeSpecial={activeSpecial}
+            slideDurationSeconds={slideDurationSeconds}
           />
         </div>
 

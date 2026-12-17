@@ -2,15 +2,22 @@ import { describe, expect, it } from 'vitest';
 import {
   buildEcefToCameraMatrix,
   clipCameraRingToHemisphere,
+  computeGlobeSweepTiming,
   dot3,
+  evaluateGlobeSweepAzimuth,
   formatSeasonalCountdown,
   getCameraAzimuthForLon,
+  getCameraAzimuthForLonLat,
   getEarthAxialState,
+  getGlobeTargetAzimuth,
   getSeasonalMilestones,
   getSunDirectionInCamera,
+  getUsSunriseGlobeSweep,
   lonLatToEcef,
+  SUNRISE_TERMINATOR_AZIMUTH_RAD,
   type Vec3,
 } from './earthAstronomy';
+import { US_ZONE_SOLAR_ANCHORS } from './sunTerminator';
 
 function transformEcef(
   m: readonly [number, number, number, number, number, number, number, number, number],
@@ -174,5 +181,130 @@ describe('earthAstronomy', () => {
       expect(loop[1].from).toBeGreaterThan(0);
       expect(loop[1].to).toBeLessThan(0);
     }
+  });
+
+  it('centers a specific (lon, lat) horizontally even under maximum axial tilt', () => {
+    for (const iso of [
+      '2026-03-20T15:00:00Z',
+      '2026-06-21T18:00:00Z',
+      '2026-12-21T18:00:00Z',
+    ]) {
+      const axial = getEarthAxialState(new Date(iso));
+      for (const zone of ['eastern', 'pacific'] as const) {
+        const [lon, lat] = US_ZONE_SOLAR_ANCHORS[zone];
+        const alpha = getCameraAzimuthForLonLat(axial, lon, lat);
+        const pt = transformEcef(buildEcefToCameraMatrix(axial, alpha), lonLatToEcef(lon, lat));
+        expect(Math.abs(pt[0])).toBeLessThan(1e-6);
+        expect(pt[2]).toBeGreaterThan(0.4);
+      }
+    }
+  });
+
+  it('sweeps Eastern -> Pacific when sunrise is crossing between them, extends to Sunrise past Pacific, or starts at Sunrise when closer to Eastern', () => {
+    const wrap = (rad: number) => ((rad % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+
+    // 1. Equinox ~12:30 UTC (8:30 AM EDT): Sunrise is between Eastern and Pacific -> Eastern -> Pacific
+    const morningUs = getEarthAxialState(new Date('2026-03-20T12:30:00Z'));
+    const morningSweep = getUsSunriseGlobeSweep(morningUs);
+    expect(morningSweep.startTarget).toBe('eastern');
+    expect(morningSweep.endTarget).toBe('pacific');
+    expect(morningSweep.sweepRad).toBeGreaterThan((30 * Math.PI) / 180);
+    expect(morningSweep.sweepRad).toBeLessThan((75 * Math.PI) / 180);
+
+    // 2. Equinox 17:00 UTC (1:00 PM EDT): Sunrise is past Pacific (near Hawaii) -> Eastern -> Sunrise
+    const middayUs = getEarthAxialState(new Date('2026-03-20T17:00:00Z'));
+    const middaySweep = getUsSunriseGlobeSweep(middayUs);
+    expect(middaySweep.startTarget).toBe('eastern');
+    expect(middaySweep.endTarget).toBe('sunrise');
+    expect(middaySweep.endAlpha).toBeCloseTo(SUNRISE_TERMINATOR_AZIMUTH_RAD, 6);
+    const pacificInMidday = wrap(getGlobeTargetAzimuth(middayUs, 'pacific') - middaySweep.startAlpha);
+    expect(pacificInMidday).toBeGreaterThan(0);
+    expect(pacificInMidday).toBeLessThan(middaySweep.sweepRad);
+
+    // 3. Equinox 08:00 UTC (4:00 AM EDT): Sunrise is over the Atlantic (closer to Eastern) -> Sunrise -> Pacific
+    const preDawnUs = getEarthAxialState(new Date('2026-03-20T08:00:00Z'));
+    const preDawnSweep = getUsSunriseGlobeSweep(preDawnUs);
+    expect(preDawnSweep.startTarget).toBe('sunrise');
+    expect(preDawnSweep.endTarget).toBe('pacific');
+    expect(preDawnSweep.startAlpha).toBeCloseTo(SUNRISE_TERMINATOR_AZIMUTH_RAD, 6);
+    const easternInPreDawn = wrap(getGlobeTargetAzimuth(preDawnUs, 'eastern') - preDawnSweep.startAlpha);
+    expect(easternInPreDawn).toBeGreaterThan(0);
+    expect(easternInPreDawn).toBeLessThan(preDawnSweep.sweepRad);
+
+    // 4. Exhaustive 24h check across equinox & both solstices: sweep ALWAYS covers Eastern, Pacific, and Sunrise
+    //    in forward West->East order and never takes the long way (> 225°) around the globe.
+    for (const dayStart of [
+      '2026-03-20T00:00:00Z',
+      '2026-06-21T00:00:00Z',
+      '2026-12-21T00:00:00Z',
+    ]) {
+      const baseMs = Date.parse(dayStart);
+      for (let hour = 0; hour < 24; hour += 0.5) {
+        const axial = getEarthAxialState(new Date(baseMs + hour * 3_600_000));
+        const sweep = getUsSunriseGlobeSweep(axial);
+        const eOffset = wrap(getGlobeTargetAzimuth(axial, 'eastern') - sweep.startAlpha);
+        const pOffset = wrap(getGlobeTargetAzimuth(axial, 'pacific') - sweep.startAlpha);
+        const sOffset = wrap(getGlobeTargetAzimuth(axial, 'sunrise') - sweep.startAlpha);
+
+        expect(sweep.sweepRad).toBeGreaterThan(0);
+        expect(sweep.sweepRad).toBeLessThan((225 * Math.PI) / 180);
+        expect(eOffset).toBeLessThanOrEqual(sweep.sweepRad + 1e-6);
+        expect(pOffset).toBeLessThanOrEqual(sweep.sweepRad + 1e-6);
+        expect(sOffset).toBeLessThanOrEqual(sweep.sweepRad + 1e-6);
+        // Eastern always appears before Pacific along the forward sweep
+        expect(eOffset).toBeLessThan(pOffset);
+      }
+    }
+  });
+
+  it('holds at start, advances smoothly West->East, fits inside slide duration, and stops at end', () => {
+    const wrap = (rad: number) => ((rad % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const axial = getEarthAxialState(new Date('2026-03-20T18:00:00Z'));
+    const sweep = getUsSunriseGlobeSweep(axial);
+    const timing = computeGlobeSweepTiming(sweep.sweepRad, 25);
+
+    // Finishes cleanly before the 25s slide ends with breathing room at start and end
+    expect(timing.startDwellSec).toBeGreaterThan(0);
+    expect(timing.startDwellSec + timing.sweepDurationSec).toBeLessThan(25);
+
+    // Holds at start during initial dwell
+    const atZero = evaluateGlobeSweepAzimuth(axial, sweep.startTarget, sweep.endTarget, 0, timing);
+    const atDwell = evaluateGlobeSweepAzimuth(
+      axial,
+      sweep.startTarget,
+      sweep.endTarget,
+      timing.startDwellSec,
+      timing
+    );
+    expect(atZero).toBeCloseTo(sweep.startAlpha, 6);
+    expect(atDwell).toBeCloseTo(sweep.startAlpha, 6);
+
+    // Strictly monotonic forward progress during the sweep
+    let prevOffset = 0;
+    for (let i = 1; i <= 10; i++) {
+      const t = timing.startDwellSec + (timing.sweepDurationSec * i) / 10;
+      const alpha = evaluateGlobeSweepAzimuth(axial, sweep.startTarget, sweep.endTarget, t, timing);
+      const offset = i === 10 ? sweep.sweepRad : wrap(alpha - sweep.startAlpha);
+      expect(offset).toBeGreaterThan(prevOffset);
+      prevOffset = offset;
+    }
+
+    // Stops and stays at endAlpha once sweep finishes
+    const atEnd = evaluateGlobeSweepAzimuth(
+      axial,
+      sweep.startTarget,
+      sweep.endTarget,
+      timing.startDwellSec + timing.sweepDurationSec,
+      timing
+    );
+    const longAfter = evaluateGlobeSweepAzimuth(
+      axial,
+      sweep.startTarget,
+      sweep.endTarget,
+      120,
+      timing
+    );
+    expect(atEnd).toBeCloseTo(sweep.endAlpha, 6);
+    expect(longAfter).toBeCloseTo(sweep.endAlpha, 6);
   });
 });

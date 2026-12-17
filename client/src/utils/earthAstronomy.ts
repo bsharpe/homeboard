@@ -1,6 +1,11 @@
 import { getDateKeyInTimeZone, parseDateKey } from './date';
 import { getEquinoxSolsticeInstants } from './holidays';
-import { getSubsolarPoint, type SubsolarPoint } from './sunTerminator';
+import {
+  getSubsolarPoint,
+  SUNRISE_ALTITUDE_DEG,
+  US_ZONE_SOLAR_ANCHORS,
+  type SubsolarPoint,
+} from './sunTerminator';
 
 export type Vec3 = readonly [number, number, number];
 
@@ -217,6 +222,31 @@ export function getEarthAxialState(date: Date): EarthAxialState {
   };
 }
 
+/** Camera azimuth placing the apparent sunrise terminator line down the center of the globe */
+export const SUNRISE_TERMINATOR_AZIMUTH_RAD = Math.PI / 2 - SUNRISE_ALTITUDE_DEG * DEG;
+
+/** Gentle observatory base rotation speed (~3.2°/sec) */
+const BASE_SWEEP_RAD_PER_SEC = 3.2 * DEG;
+/** Cap sweep duration when no slide display duration is provided */
+const MAX_UNBOUNDED_SWEEP_SEC = 36;
+
+export type GlobeSweepTarget = 'eastern' | 'pacific' | 'sunrise';
+
+export interface GlobeRotationSweep {
+  startTarget: 'eastern' | 'sunrise';
+  endTarget: 'pacific' | 'sunrise';
+  startAlpha: number;
+  endAlpha: number;
+  /** Positive forward (West -> East) angular sweep in radians */
+  sweepRad: number;
+}
+
+export interface GlobeSweepTiming {
+  startDwellSec: number;
+  sweepDurationSec: number;
+  endDwellSec: number;
+}
+
 /**
  * Compute camera azimuth in the ecliptic plane that places `targetLonDeg` at the front center
  * of the globe. Increasing azimuth over time orbits clockwise viewed from +Y, making Earth
@@ -229,6 +259,140 @@ export function getCameraAzimuthForLon(axial: EarthAxialState, targetLonDeg: num
   const tx = cosD * axial.equatorNoonEcl[0] + sinD * axial.equatorDuskEcl[0];
   const tz = cosD * axial.equatorNoonEcl[2] + sinD * axial.equatorDuskEcl[2];
   return Math.atan2(tz, tx);
+}
+
+/**
+ * Compute camera azimuth in the ecliptic plane that places a specific geographic `(lonDeg, latDeg)`
+ * horizontally centered (`camX = 0`, `camZ > 0`) on the front hemisphere, accounting for axial tilt.
+ */
+export function getCameraAzimuthForLonLat(
+  axial: EarthAxialState,
+  lonDeg: number,
+  latDeg: number
+): number {
+  const ecef = lonLatToEcef(lonDeg, latDeg);
+  const [ex, ey, ez] = axial.ecefBasisInEcl;
+  const eclX = ecef[0] * ex[0] + ecef[1] * ey[0] + ecef[2] * ez[0];
+  const eclZ = ecef[0] * ex[2] + ecef[1] * ey[2] + ecef[2] * ez[2];
+  return wrapTwoPi(Math.atan2(eclZ, eclX));
+}
+
+/** Resolve the camera azimuth that centers a US time zone anchor or the live sunrise terminator */
+export function getGlobeTargetAzimuth(
+  axial: EarthAxialState,
+  target: GlobeSweepTarget
+): number {
+  if (target === 'sunrise') {
+    return SUNRISE_TERMINATOR_AZIMUTH_RAD;
+  }
+  const [lon, lat] = US_ZONE_SOLAR_ANCHORS[target];
+  return getCameraAzimuthForLonLat(axial, lon, lat);
+}
+
+/**
+ * Compute the globe's forward (West -> East) camera azimuth sweep covering the US time zones
+ * (Eastern -> Pacific) and the live Sunrise terminator:
+ * - Sunrise between Eastern and Pacific: start at Eastern, rotate until Pacific.
+ * - Sunrise past Pacific (closer to Pacific than Eastern): start at Eastern, rotate past Pacific until Sunrise.
+ * - Sunrise approaching Eastern (closer to Eastern than Pacific): start at Sunrise, rotate through Eastern until Pacific.
+ */
+export function getUsSunriseGlobeSweep(axial: EarthAxialState): GlobeRotationSweep {
+  const easternAlpha = getGlobeTargetAzimuth(axial, 'eastern');
+  const pacificAlpha = getGlobeTargetAzimuth(axial, 'pacific');
+  const sunriseAlpha = getGlobeTargetAzimuth(axial, 'sunrise');
+
+  const usSpan = wrapTwoPi(pacificAlpha - easternAlpha);
+  const easternToSunrise = wrapTwoPi(sunriseAlpha - easternAlpha);
+
+  if (easternToSunrise <= usSpan) {
+    return {
+      startTarget: 'eastern',
+      endTarget: 'pacific',
+      startAlpha: easternAlpha,
+      endAlpha: pacificAlpha,
+      sweepRad: usSpan,
+    };
+  }
+
+  const pacificToSunrise = wrapTwoPi(sunriseAlpha - pacificAlpha);
+  const sunriseToEastern = wrapTwoPi(easternAlpha - sunriseAlpha);
+
+  if (sunriseToEastern < pacificToSunrise) {
+    return {
+      startTarget: 'sunrise',
+      endTarget: 'pacific',
+      startAlpha: sunriseAlpha,
+      endAlpha: pacificAlpha,
+      sweepRad: wrapTwoPi(pacificAlpha - sunriseAlpha),
+    };
+  }
+
+  return {
+    startTarget: 'eastern',
+    endTarget: 'sunrise',
+    startAlpha: easternAlpha,
+    endAlpha: sunriseAlpha,
+    sweepRad: easternToSunrise,
+  };
+}
+
+/**
+ * Compute start/end dwell pauses and rotation duration so short US sweeps preserve the gentle
+ * ~3.2°/sec observatory pace while wider sweeps to/from Sunrise finish cleanly before the slide rotates.
+ */
+export function computeGlobeSweepTiming(
+  sweepRad: number,
+  slideDurationSeconds?: number
+): GlobeSweepTiming {
+  const safeSweepRad = Math.max(0, sweepRad);
+  const naturalDurationSec = safeSweepRad / BASE_SWEEP_RAD_PER_SEC;
+
+  if (slideDurationSeconds !== undefined && Number.isFinite(slideDurationSeconds) && slideDurationSeconds > 0) {
+    const startDwellSec = Math.min(1.2, slideDurationSeconds * 0.08);
+    const endDwellSec = Math.min(2.5, slideDurationSeconds * 0.14);
+    const maxSweepBudgetSec = Math.max(3, slideDurationSeconds - startDwellSec - endDwellSec);
+    return {
+      startDwellSec,
+      sweepDurationSec: Math.min(naturalDurationSec, maxSweepBudgetSec),
+      endDwellSec,
+    };
+  }
+
+  return {
+    startDwellSec: 1.2,
+    sweepDurationSec: Math.min(naturalDurationSec, MAX_UNBOUNDED_SWEEP_SEC),
+    endDwellSec: 2.5,
+  };
+}
+
+/**
+ * Evaluate the smoothly eased camera azimuth along a forward (West -> East) sweep from
+ * `startTarget` to `endTarget`, holding at the start during `startDwellSec` and resting
+ * at `endTarget` once the rotation completes.
+ */
+export function evaluateGlobeSweepAzimuth(
+  axial: EarthAxialState,
+  startTarget: 'eastern' | 'sunrise',
+  endTarget: 'pacific' | 'sunrise',
+  elapsedSec: number,
+  timing: GlobeSweepTiming
+): number {
+  const startAlpha = getGlobeTargetAzimuth(axial, startTarget);
+  const endAlpha = getGlobeTargetAzimuth(axial, endTarget);
+
+  if (elapsedSec <= timing.startDwellSec || timing.sweepDurationSec <= 0) {
+    return startAlpha;
+  }
+
+  const moveSec = elapsedSec - timing.startDwellSec;
+  if (moveSec >= timing.sweepDurationSec) {
+    return endAlpha;
+  }
+
+  const linearT = moveSec / timing.sweepDurationSec;
+  const easedT = 0.5 - 0.5 * Math.cos(Math.PI * linearT);
+  const sweepRad = wrapTwoPi(endAlpha - startAlpha);
+  return wrapTwoPi(startAlpha + sweepRad * easedT);
 }
 
 /**

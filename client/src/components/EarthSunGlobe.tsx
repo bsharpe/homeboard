@@ -7,10 +7,12 @@ import {
 import {
   buildEcefToCameraMatrix,
   clipCameraRingToHemisphere,
+  computeGlobeSweepTiming,
   dot3,
   eclipticToCamera,
-  getCameraAzimuthForLon,
+  evaluateGlobeSweepAzimuth,
   getSunDirectionInCamera,
+  getUsSunriseGlobeSweep,
   lonLatToEcef,
   type EarthAxialState,
   type SeasonalMilestone,
@@ -27,6 +29,7 @@ interface EarthSunGlobeProps {
     longitude: number;
   };
   activeSpecial?: SeasonalMilestone | null;
+  slideDurationSeconds?: number;
 }
 
 interface PrecomputedRing {
@@ -40,8 +43,6 @@ interface PrecomputedCity {
 }
 
 const DEG = Math.PI / 180;
-/** Gentle observatory rotation speed: ~3.2°/sec (1 full West->East revolution every ~112s) */
-const ROTATION_RAD_PER_SEC = (3.2 * Math.PI) / 180;
 /** Cap redraw cadence to ~30fps for silky motion with very low Raspberry Pi CPU usage */
 const FRAME_INTERVAL_MS = 33;
 
@@ -569,17 +570,29 @@ export function EarthSunGlobe({
   theme,
   homeLocation,
   activeSpecial,
+  slideDurationSeconds,
 }: EarthSunGlobeProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Store latest reactive props in a ref so rAF loop runs smoothly without resetting rotation
+  // Store latest reactive props in a ref so rAF loop runs smoothly without resetting the sweep
   const latestRef = useRef({ axial, theme, homeLocation, activeSpecial });
   latestRef.current = { axial, theme, homeLocation, activeSpecial };
 
-  // Initialize camera azimuth centered near home location (offset slightly east so Americas & active sun-line frame nicely)
-  const initialLon = homeLocation?.longitude ?? -96;
-  const alphaRef = useRef<number>(getCameraAzimuthForLon(axial, initialLon));
+  // Lock the sweep endpoints and timing once on mount so the globe sweeps cleanly from start -> end
+  const sweepPlanRef = useRef<{
+    startTarget: 'eastern' | 'sunrise';
+    endTarget: 'pacific' | 'sunrise';
+    timing: ReturnType<typeof computeGlobeSweepTiming>;
+  } | null>(null);
+  if (!sweepPlanRef.current) {
+    const sweep = getUsSunriseGlobeSweep(axial);
+    sweepPlanRef.current = {
+      startTarget: sweep.startTarget,
+      endTarget: sweep.endTarget,
+      timing: computeGlobeSweepTiming(sweep.sweepRad, slideDurationSeconds),
+    };
+  }
 
   useEffect(() => {
     const container = containerRef.current;
@@ -614,25 +627,26 @@ export function EarthSunGlobe({
 
     let rafId = 0;
     let lastRenderMs = 0;
-    let lastTickMs = performance.now();
+    const mountMs = performance.now();
 
     const renderFrame = (nowMs: number) => {
       rafId = window.requestAnimationFrame(renderFrame);
 
       if (nowMs - lastRenderMs < FRAME_INTERVAL_MS) return;
-      const dtSec = Math.min(0.15, Math.max(0, (nowMs - lastTickMs) / 1000));
-      lastTickMs = nowMs;
       lastRenderMs = nowMs;
-
-      // Advance ecliptic camera azimuth positively -> Earth rotates West-to-East (left to right)
-      if (!reducedMotion) {
-        alphaRef.current = (alphaRef.current + ROTATION_RAD_PER_SEC * dtSec) % (Math.PI * 2);
-      }
 
       const { axial: curAxial, theme: curTheme, homeLocation: curHome, activeSpecial: curSpecial } =
         latestRef.current;
       const palette = curTheme === 'light' ? LIGHT_PALETTE : DARK_PALETTE;
-      const alpha = alphaRef.current;
+      const sweepPlan = sweepPlanRef.current!;
+      const elapsedSec = reducedMotion ? 0 : Math.max(0, (nowMs - mountMs) / 1000);
+      const alpha = evaluateGlobeSweepAzimuth(
+        curAxial,
+        sweepPlan.startTarget,
+        sweepPlan.endTarget,
+        elapsedSec,
+        sweepPlan.timing
+      );
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
