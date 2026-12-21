@@ -2,7 +2,11 @@ import { useId } from 'react';
 import { Clock, Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { MarketData } from '../../../shared/types';
 import { getDateKeyInTimeZone, parseDateKey } from '../utils/date';
-import { getMarketSessionStatus, type MarketSessionPhase } from '../utils/marketSession';
+import {
+  getMarketSessionStatus,
+  isCryptoQuote,
+  type MarketSessionPhase,
+} from '../utils/marketSession';
 
 interface StocksSlideProps {
   now: Date;
@@ -27,6 +31,8 @@ function formatSessionLabel(
   phase: MarketSessionPhase
 ): string {
   switch (phase) {
+    case '24x7':
+      return 'Market Open · 24/7';
     case 'regular':
       return 'Market Open · Live';
     case 'pre':
@@ -145,6 +151,7 @@ export function StocksSlide({ now, timezone, market }: StocksSlideProps) {
   const todayKey = getDateKeyInTimeZone(now, timezone);
   const quotes = market?.quotes ?? [];
   const sessionStatus = market ? getMarketSessionStatus(now, market) : null;
+  const allCrypto = quotes.length > 0 && quotes.every(isCryptoQuote);
 
   const updatedLabel = market?.fetchedAt
     ? new Intl.DateTimeFormat('en-US', {
@@ -163,7 +170,7 @@ export function StocksSlide({ now, timezone, market }: StocksSlideProps) {
             <div className="stocks-status-group">
               <span
                 className={`stocks-status-pill ${
-                  sessionStatus.phase === 'regular'
+                  sessionStatus.phase === 'regular' || sessionStatus.phase === '24x7'
                     ? 'is-live'
                     : sessionStatus.isOpen
                       ? 'is-extended'
@@ -172,7 +179,7 @@ export function StocksSlide({ now, timezone, market }: StocksSlideProps) {
               >
                 <span
                   className={
-                    sessionStatus.phase === 'regular'
+                    sessionStatus.phase === 'regular' || sessionStatus.phase === '24x7'
                       ? 'market-live-dot'
                       : sessionStatus.isOpen
                         ? 'market-extended-dot'
@@ -219,6 +226,7 @@ export function StocksSlide({ now, timezone, market }: StocksSlideProps) {
             const pctText = `${pctSign}${Math.abs(pctValue).toFixed(2)}%`;
 
             const hasSparkline = Array.isArray(quote.history) && quote.history.length >= 2;
+            const quoteIsCrypto = isCryptoQuote(quote);
 
             return (
               <article
@@ -232,7 +240,14 @@ export function StocksSlide({ now, timezone, market }: StocksSlideProps) {
                         {quote.name}
                       </div>
                     )}
-                    <div className="stock-card-symbol">{quote.symbol}</div>
+                    <div className="stock-card-symbol">
+                      {quote.symbol}
+                      {quoteIsCrypto && !allCrypto && (
+                        <span className="stock-card-247-badge" title="Trades 24/7">
+                          24/7
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {hasSparkline && (

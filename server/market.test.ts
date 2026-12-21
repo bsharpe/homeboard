@@ -211,4 +211,99 @@ describe('parseYahooChartQuote', () => {
     expect(quote.regularSession).toEqual({ start: regStart, end: regEnd });
     expect(quote.postSession).toEqual({ start: regEnd, end: postEnd });
   });
+
+  it('computes 24h change in UTC and marks crypto quotes as 24/7 open', () => {
+    const raw: YahooChartResponse = {
+      chart: {
+        result: [
+          {
+            meta: {
+              symbol: 'BTC-USD',
+              shortName: 'Bitcoin USD',
+              longName: 'Bitcoin USD',
+              instrumentType: 'CRYPTOCURRENCY',
+              timezone: 'UTC',
+              exchangeTimezoneName: 'UTC',
+              regularMarketPrice: 45132.49,
+              regularMarketTime: Date.UTC(2026, 11, 21, 15, 2, 35) / 1000,
+              regularMarketChangePercent: -2.62,
+              fulldayChange: -1214.223,
+              fulldayChangePercent: -2.62,
+              currentTradingPeriod: {
+                pre: {
+                  start: Date.UTC(2026, 11, 21, 0, 0, 0) / 1000,
+                  end: Date.UTC(2026, 11, 21, 0, 0, 0) / 1000,
+                },
+                regular: {
+                  start: Date.UTC(2026, 11, 21, 0, 0, 0) / 1000,
+                  end: Date.UTC(2026, 11, 21, 23, 59, 0) / 1000,
+                },
+                post: {
+                  start: Date.UTC(2026, 11, 21, 23, 59, 0) / 1000,
+                  end: Date.UTC(2026, 11, 21, 23, 59, 0) / 1000,
+                },
+              },
+            },
+            timestamp: [
+              Date.UTC(2026, 11, 19, 0, 0, 0) / 1000,
+              Date.UTC(2026, 11, 20, 0, 0, 0) / 1000,
+              Date.UTC(2026, 11, 21, 0, 0, 0) / 1000,
+            ],
+            indicators: {
+              quote: [
+                {
+                  close: [47046.84, 46406.33, 45132.49],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+
+    // Even during the 23:59-00:00 UTC rollover, crypto is 24/7 open
+    const quote = parseYahooChartQuote('BTC-USD', raw, Date.UTC(2026, 11, 21, 23, 59, 30));
+
+    expect(quote.symbol).toBe('BTC-USD');
+    expect(quote.instrumentType).toBe('CRYPTOCURRENCY');
+    expect(quote.price).toBe(45132.49);
+    expect(quote.previousClose).toBe(46346.71);
+    expect(quote.changePercent).toBe(-2.62);
+    expect(quote.tradingDate).toBe('2026-12-21');
+    expect(quote.isMarketOpen).toBe(true);
+    expect(quote.preSession).toBeUndefined();
+    expect(quote.regularSession).toBeUndefined();
+    expect(quote.postSession).toBeUndefined();
+    expect(quote.history).toEqual([47046.84, 46406.33, 45132.49]);
+  });
+
+  it('derives crypto previousClose from regularMarketChangePercent when fulldayChange is absent', () => {
+    const raw: YahooChartResponse = {
+      chart: {
+        result: [
+          {
+            meta: {
+              symbol: 'ETH-USD',
+              instrumentType: 'CRYPTOCURRENCY',
+              timezone: 'UTC',
+              exchangeTimezoneName: 'UTC',
+              regularMarketPrice: 2500,
+              regularMarketTime: Date.UTC(2026, 11, 21, 15, 0, 0) / 1000,
+              regularMarketChangePercent: 2.5,
+            },
+            timestamp: [
+              Date.UTC(2026, 11, 20, 0, 0, 0) / 1000,
+              Date.UTC(2026, 11, 21, 0, 0, 0) / 1000,
+            ],
+            indicators: { quote: [{ close: [2450, 2500] }] },
+          },
+        ],
+      },
+    };
+
+    const quote = parseYahooChartQuote('ETH-USD', raw, Date.UTC(2026, 11, 21, 15, 0, 0));
+    expect(quote.changePercent).toBe(2.5);
+    expect(quote.previousClose).toBe(2439.02);
+    expect(quote.isMarketOpen).toBe(true);
+  });
 });

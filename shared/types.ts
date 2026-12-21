@@ -175,10 +175,11 @@ export interface MarketTradingSession {
 export interface MarketQuote {
   symbol: string;
   name?: string;
+  instrumentType?: string;
   price: number;
   previousClose: number;
   changePercent: number;
-  tradingDate: string; // YYYY-MM-DD (America/New_York)
+  tradingDate: string; // YYYY-MM-DD (America/New_York for equities, UTC for crypto)
   isMarketOpen: boolean;
   preSession?: MarketTradingSession;
   regularSession?: MarketTradingSession;

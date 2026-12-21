@@ -11,8 +11,14 @@ export interface YahooChartResponse {
         symbol?: string;
         shortName?: string;
         longName?: string;
+        instrumentType?: string;
+        timezone?: string;
+        exchangeTimezoneName?: string;
         regularMarketPrice?: number;
         regularMarketTime?: number;
+        regularMarketChangePercent?: number;
+        fulldayChange?: number;
+        fulldayChangePercent?: number;
         previousClose?: number;
         chartPreviousClose?: number;
         currentTradingPeriod?: {
@@ -44,9 +50,16 @@ export interface YahooChartResponse {
   };
 }
 
-export function epochToNyDateKey(epochSec: number): string {
+export function isCryptoInstrument(symbol: string, instrumentType?: string): boolean {
+  if (instrumentType) {
+    return instrumentType.toUpperCase() === 'CRYPTOCURRENCY';
+  }
+  return /^[A-Z0-9]+-(USD|USDT|USDC|EUR|GBP|BTC|ETH)$/i.test(symbol);
+}
+
+export function epochToDateKey(epochSec: number, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/New_York',
+    timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -55,6 +68,10 @@ export function epochToNyDateKey(epochSec: number): string {
   const m = parts.find((p) => p.type === 'month')?.value ?? '01';
   const d = parts.find((p) => p.type === 'day')?.value ?? '01';
   return `${y}-${m}-${d}`;
+}
+
+export function epochToNyDateKey(epochSec: number): string {
+  return epochToDateKey(epochSec, 'America/New_York');
 }
 
 function isFinitePositive(value: unknown): value is number {
@@ -92,17 +109,23 @@ export function parseYahooChartQuote(
   }
 
   const meta = result.meta;
+  const resolvedSymbol = meta.symbol || symbol;
+  const instrumentType = meta.instrumentType?.trim() || undefined;
+  const isCrypto = isCryptoInstrument(resolvedSymbol, instrumentType);
+  const barTimeZone = isCrypto
+    ? meta.exchangeTimezoneName || meta.timezone || 'UTC'
+    : 'America/New_York';
   const timestamps = result.timestamp ?? [];
   const closes = result.indicators?.quote?.[0]?.close ?? [];
 
-  // Deduplicate daily bars by NY trading date, keeping the latest close for each date
+  // Deduplicate daily bars by market date (UTC for crypto, NY for equities), keeping the latest close
   const barByDate = new Map<string, number>();
   const len = Math.min(timestamps.length, closes.length);
   for (let i = 0; i < len; i++) {
     const ts = timestamps[i];
     const close = closes[i];
     if (typeof ts === 'number' && Number.isFinite(ts) && isFinitePositive(close)) {
-      barByDate.set(epochToNyDateKey(ts), close);
+      barByDate.set(epochToDateKey(ts, barTimeZone), close);
     }
   }
 
@@ -113,7 +136,7 @@ export function parseYahooChartQuote(
   const regPrice = isFinitePositive(meta.regularMarketPrice) ? meta.regularMarketPrice : undefined;
   const regDate =
     typeof meta.regularMarketTime === 'number' && Number.isFinite(meta.regularMarketTime)
-      ? epochToNyDateKey(meta.regularMarketTime)
+      ? epochToDateKey(meta.regularMarketTime, barTimeZone)
       : undefined;
 
   let price: number;
@@ -146,16 +169,40 @@ export function parseYahooChartQuote(
       (isFinitePositive(meta.previousClose) ? meta.previousClose : undefined) ??
       (isFinitePositive(meta.chartPreviousClose) ? meta.chartPreviousClose : undefined) ??
       regPrice;
-    tradingDate = regDate ?? epochToNyDateKey(Math.floor(nowMs / 1000));
+    tradingDate = regDate ?? epochToDateKey(Math.floor(nowMs / 1000), barTimeZone);
   } else {
     throw new Error(`No usable price data for ${symbol}`);
   }
 
-  const preSession = parseTradingSession(meta.currentTradingPeriod?.pre);
-  const regularSession = parseTradingSession(meta.currentTradingPeriod?.regular);
-  const postSession = parseTradingSession(meta.currentTradingPeriod?.post);
+  // Crypto trades 24/7: prefer Yahoo's rolling 24h change over midnight-aligned bar close
+  if (isCrypto) {
+    const fulldayChange = meta.fulldayChange;
+    const changePctMeta =
+      typeof meta.fulldayChangePercent === 'number' && Number.isFinite(meta.fulldayChangePercent)
+        ? meta.fulldayChangePercent
+        : typeof meta.regularMarketChangePercent === 'number' &&
+            Number.isFinite(meta.regularMarketChangePercent)
+          ? meta.regularMarketChangePercent
+          : undefined;
+    if (
+      typeof fulldayChange === 'number' &&
+      Number.isFinite(fulldayChange) &&
+      price - fulldayChange > 0
+    ) {
+      previousClose = price - fulldayChange;
+    } else if (changePctMeta !== undefined && changePctMeta > -100) {
+      previousClose = price / (1 + changePctMeta / 100);
+    }
+  }
+
+  const preSession = isCrypto ? undefined : parseTradingSession(meta.currentTradingPeriod?.pre);
+  const regularSession = isCrypto
+    ? undefined
+    : parseTradingSession(meta.currentTradingPeriod?.regular);
+  const postSession = isCrypto ? undefined : parseTradingSession(meta.currentTradingPeriod?.post);
   const nowSec = Math.floor(nowMs / 1000);
   const isMarketOpen =
+    isCrypto ||
     isWithinSession(nowSec, preSession) ||
     isWithinSession(nowSec, regularSession) ||
     isWithinSession(nowSec, postSession);
@@ -179,8 +226,9 @@ export function parseYahooChartQuote(
   const history = historyPoints.length >= 2 ? historyPoints : undefined;
 
   return {
-    symbol: meta.symbol || symbol,
+    symbol: resolvedSymbol,
     ...(name ? { name } : {}),
+    ...(instrumentType ? { instrumentType } : {}),
     price: roundedPrice,
     previousClose: Math.round(previousClose * 100) / 100,
     changePercent,
@@ -251,14 +299,15 @@ export class MarketService {
     }
 
     if (quotes.length > 0) {
-      const preSession = quotes.find((q) => q.preSession)?.preSession;
-      const regularSession = quotes.find((q) => q.regularSession)?.regularSession;
-      const postSession = quotes.find((q) => q.postSession)?.postSession;
+      const equityQuotes = quotes.filter((q) => !isCryptoInstrument(q.symbol, q.instrumentType));
+      const preSession = equityQuotes.find((q) => q.preSession)?.preSession;
+      const regularSession = equityQuotes.find((q) => q.regularSession)?.regularSession;
+      const postSession = equityQuotes.find((q) => q.postSession)?.postSession;
       this.cache = {
         fetchedAt: new Date().toISOString(),
         stale: false,
         isMarketOpen: quotes.some((q) => q.isMarketOpen),
-        tradingDate: quotes[0].tradingDate,
+        tradingDate: (equityQuotes[0] ?? quotes[0]).tradingDate,
         ...(preSession ? { preSession } : {}),
         ...(regularSession ? { regularSession } : {}),
         ...(postSession ? { postSession } : {}),

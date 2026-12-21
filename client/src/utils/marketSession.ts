@@ -1,4 +1,4 @@
-import type { MarketData, MarketTradingSession } from '../../../shared/types';
+import type { MarketData, MarketQuote, MarketTradingSession } from '../../../shared/types';
 import { getDateKeyInTimeZone } from './date';
 
 export const MARKET_TIME_ZONE = 'America/New_York';
@@ -6,7 +6,24 @@ export const COUNTDOWN_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const DAILY_PAUSE_MAX_MS = 60 * 60 * 1000; // 8:00 PM - 9:00 PM ET maintenance pause
 const EARLY_CLOSE_AFTER_HOURS_MS = 4 * 60 * 60 * 1000; // 1:00 PM -> 5:00 PM ET
 
-export type MarketSessionPhase = 'overnight' | 'pre' | 'regular' | 'post' | 'pause' | 'closed';
+export type MarketSessionPhase =
+  | '24x7'
+  | 'overnight'
+  | 'pre'
+  | 'regular'
+  | 'post'
+  | 'pause'
+  | 'closed';
+
+/** Returns true if a quote represents a 24/7 cryptocurrency pair. */
+export function isCryptoQuote(
+  quote: Pick<MarketQuote, 'symbol' | 'instrumentType'>
+): boolean {
+  if (quote.instrumentType) {
+    return quote.instrumentType.toUpperCase() === 'CRYPTOCURRENCY';
+  }
+  return /^[A-Z0-9]+-(USD|USDT|USDC|EUR|GBP|BTC|ETH)$/i.test(quote.symbol);
+}
 
 export interface MarketCountdown {
   kind: 'opens' | 'closes';
@@ -362,6 +379,15 @@ function extractYahooSessions(market?: MarketData | null): YahooSessionPeriods {
  * - Daily Pause: 8:00 PM - 9:00 PM ET (Mon-Thu nights before a trading day)
  */
 export function getMarketSessionStatus(now: Date, market?: MarketData | null): MarketSessionStatus {
+  if (market && market.quotes.length > 0 && market.quotes.every(isCryptoQuote)) {
+    return {
+      phase: '24x7',
+      isOpen: true,
+      isExtended: false,
+      countdown: null,
+    };
+  }
+
   const nowMs = now.getTime();
   const nyToday = getNyWallParts(now);
   const nyTomorrow = addCalendarDays(nyToday, 1);

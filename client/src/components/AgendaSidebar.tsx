@@ -17,7 +17,11 @@ import {
 import { WeatherIcon } from './WeatherIcon';
 import { getEventDelight } from '../utils/eventDelight';
 import { EventDelightIcon } from './EventDelightIcon';
-import { getMarketSessionStatus, type MarketSessionPhase } from '../utils/marketSession';
+import {
+  getMarketSessionStatus,
+  isCryptoQuote,
+  type MarketSessionPhase,
+} from '../utils/marketSession';
 
 interface AgendaSidebarProps {
   now: Date;
@@ -37,6 +41,8 @@ function formatMarketSessionLabel(
   phase: MarketSessionPhase
 ): string {
   switch (phase) {
+    case '24x7':
+      return '24/7';
     case 'regular':
       return 'Live';
     case 'pre':
@@ -199,13 +205,16 @@ export function AgendaSidebar({
                 quote.changePercent > 0 ? 'up' : quote.changePercent < 0 ? 'down' : 'flat';
               const sign = quote.changePercent > 0 ? '+' : '';
               const pctText = `${sign}${quote.changePercent.toFixed(2)}%`;
+              const quoteIsCrypto = isCryptoQuote(quote);
+              const sessionPhase = quoteIsCrypto
+                ? '24x7'
+                : (marketSession?.phase ?? (quote.isMarketOpen ? 'regular' : 'closed'));
               const sessionLabel = formatMarketSessionLabel(
                 quote.tradingDate,
                 todayKey,
-                marketSession?.phase ?? (quote.isMarketOpen ? 'regular' : 'closed')
+                sessionPhase
               );
-              const sessionPhase = marketSession?.phase ?? (quote.isMarketOpen ? 'regular' : 'closed');
-              const isExtended = marketSession?.isExtended ?? false;
+              const isExtended = !quoteIsCrypto && (marketSession?.isExtended ?? false);
 
               return (
                 <div
@@ -216,7 +225,7 @@ export function AgendaSidebar({
                   <div className="market-tile-top">
                     <span className="market-symbol">{quote.symbol}</span>
                     <span className="market-session">
-                      {sessionPhase === 'regular' && (
+                      {(sessionPhase === 'regular' || sessionPhase === '24x7') && (
                         <span className="market-live-dot" aria-hidden="true" />
                       )}
                       {isExtended && <span className="market-extended-dot" aria-hidden="true" />}

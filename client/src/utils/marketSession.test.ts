@@ -347,4 +347,61 @@ describe('getMarketSessionStatus (23/5 trading schedule)', () => {
     expect(status.isExtended).toBe(true);
     expect(status.countdown?.label).toBe('Regular opens in 45m 00s');
   });
+
+  it('reports 24/7 live status when all quotes are cryptocurrencies', () => {
+    const cryptoMarket = makeMarket({
+      isMarketOpen: true,
+      quotes: [
+        {
+          symbol: 'BTC-USD',
+          instrumentType: 'CRYPTOCURRENCY',
+          price: 45132.49,
+          previousClose: 46346.71,
+          changePercent: -2.62,
+          tradingDate: '2026-12-21',
+          isMarketOpen: true,
+        },
+      ],
+    });
+
+    // Saturday afternoon — equities are closed, crypto is still live 24/7
+    expect(getMarketSessionStatus(new Date('2026-12-12T15:00:00-05:00'), cryptoMarket)).toEqual({
+      phase: '24x7',
+      isOpen: true,
+      isExtended: false,
+      countdown: null,
+    });
+  });
+
+  it('keeps US equity session status when crypto and equity quotes are mixed', () => {
+    const mixedMarket = makeMarket({
+      isMarketOpen: true,
+      quotes: [
+        {
+          symbol: 'SPY',
+          price: 724.75,
+          previousClose: 724.36,
+          changePercent: 0.05,
+          tradingDate: '2026-12-11',
+          isMarketOpen: false,
+        },
+        {
+          symbol: 'BTC-USD',
+          instrumentType: 'CRYPTOCURRENCY',
+          price: 45132.49,
+          previousClose: 46346.71,
+          changePercent: -2.62,
+          tradingDate: '2026-12-12',
+          isMarketOpen: true,
+        },
+      ],
+    });
+
+    expect(getMarketSessionStatus(new Date('2026-12-12T15:00:00-05:00'), mixedMarket)).toEqual({
+      phase: 'closed',
+      isOpen: false,
+      isExtended: false,
+      countdown: null,
+    });
+  });
 });
