@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { buildCalendarGrid, getMultiDaySpanInfo, mapEventsByDay } from './date';
+import { buildCalendarGrid, formatShortDate, getMultiDaySpanInfo, mapEventsByDay } from './date';
 import type { CalendarEvent } from '../../../shared/types';
+
+describe('formatShortDate', () => {
+  it('formats numeric month and day in the configured timezone', () => {
+    expect(formatShortDate(new Date('2026-12-24T22:15:00Z'), 'America/Denver')).toBe('12/24');
+    expect(formatShortDate(new Date('2026-04-05T15:00:00Z'), 'America/Denver')).toBe('4/5');
+    // 03:00 UTC on Dec 25 is still 8:00 PM Dec 24 in America/Denver
+    expect(formatShortDate(new Date('2026-12-25T03:00:00Z'), 'America/Denver')).toBe('12/24');
+    expect(formatShortDate(new Date('2026-12-25T03:00:00Z'), 'UTC')).toBe('12/25');
+  });
+});
 
 describe('date grid & multi-day mapping', () => {
   it('expands multi-day all-day events across each covered day', () => {

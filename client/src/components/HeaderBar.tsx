@@ -5,7 +5,7 @@ import type {
   NetworkWatchdogStatus,
   WeatherData,
 } from '../../../shared/types';
-import { formatClock, formatHourlyLabel } from '../utils/date';
+import { formatClock, formatFullDate, formatHourlyLabel, formatShortDate } from '../utils/date';
 import { getMoonPhaseForDate } from '../utils/moon';
 import { getSolarInfo, getUvBadgeInfo } from '../utils/solar';
 import { DaylightArc } from './DaylightArc';
@@ -77,6 +77,8 @@ export function HeaderBar({
   onOpenSettings,
 }: HeaderBarProps) {
   const { time, period } = formatClock(now, timezone, display.clockFormat, display.showSeconds);
+  const shortDate = formatShortDate(now, timezone);
+  const fullDate = formatFullDate(now, timezone);
   const tempUnit = weather?.unit === 'celsius' ? '°C' : '°';
   const windUnit = weather?.unit === 'celsius' ? 'km/h' : 'mph';
   const todayForecast = weather?.daily[0];
@@ -96,6 +98,9 @@ export function HeaderBar({
           <span className="clock-time">{time}</span>
           {period && <span className="clock-period">{period}</span>}
         </div>
+        <span className="clock-date" title={fullDate}>
+          {shortDate}
+        </span>
       </div>
 
       {weather ? (

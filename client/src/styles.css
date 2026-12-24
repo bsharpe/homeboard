@@ -133,6 +133,7 @@ body.board-mode::-webkit-scrollbar {
 .header-clock {
   display: flex;
   align-items: center;
+  gap: 14px;
   flex-shrink: 0;
 }
 
@@ -157,6 +158,18 @@ body.board-mode::-webkit-scrollbar {
   font-weight: 600;
   color: var(--accent-amber);
   text-transform: uppercase;
+}
+
+.clock-date {
+  padding: 4px 0 4px 14px;
+  border-left: 1px solid var(--border-subtle);
+  font-size: clamp(1.65rem, 2.25vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 /* Header Weather */
